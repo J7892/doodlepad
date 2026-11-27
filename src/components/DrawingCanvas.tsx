@@ -1,0 +1,816 @@
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from 'react'
+import { Check } from 'lucide-react'
+import {
+  drawShape,
+  type ShapeFillMode,
+  type ShapeType,
+} from '../utils/drawShapes'
+
+export type DrawingTool =
+  | 'pen'
+  | 'marker'
+  | 'highlighter'
+  | 'chalk'
+  | 'eraser'
+  | 'shape'
+  | 'text'
+
+export type TextSizeId = 'sm' | 'md' | 'lg'
+
+const TEXT_SIZE_PX: Record<TextSizeId, number> = {
+  sm: 22,
+  md: 34,
+  lg: 50,
+}
+
+export interface DrawingCanvasHandle {
+  undo: () => void
+  redo: () => void
+  exportDrawing: () => { dataUrl: string; thumbnailUrl: string } | null
+  exportPngBlob: () => Promise<Blob | null>
+  loadDataUrl: (dataUrl: string) => Promise<void>
+  clearCanvas: (preserveHistory?: boolean) => void
+}
+
+interface Point {
+  x: number
+  y: number
+}
+
+interface FloatingTextState {
+  x: number
+  y: number
+  value: string
+}
+
+interface DrawingCanvasProps {
+  ref?: Ref<DrawingCanvasHandle>
+  tool: DrawingTool
+  color: string
+  thickness: number
+  shapeType: ShapeType
+  shapeFillMode: ShapeFillMode
+  textSize: TextSizeId
+  onHistoryChange?: (canUndo: boolean, canRedo: boolean) => void
+  onCanvasChange?: () => void
+}
+
+const MAX_HISTORY = 30
+const KID_FONT_FAMILY =
+  "ui-rounded, 'SF Pro Rounded', 'Comic Sans MS', system-ui, -apple-system, sans-serif"
+
+export function DrawingCanvas({
+  ref,
+  tool,
+  color,
+  thickness,
+  shapeType,
+  shapeFillMode,
+  textSize,
+  onHistoryChange,
+  onCanvasChange,
+}: DrawingCanvasProps) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const snapshotCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const textInputRef = useRef<HTMLInputElement>(null)
+
+  const isDrawingRef = useRef(false)
+  const pointsRef = useRef<Point[]>([])
+  const shapeStartRef = useRef<Point | null>(null)
+  const shapeEndRef = useRef<Point | null>(null)
+  const cssSizeRef = useRef<{ width: number; height: number }>({
+    width: 0,
+    height: 0,
+  })
+
+  const [floatingText, setFloatingText] = useState<FloatingTextState | null>(
+    null,
+  )
+
+  const historyRef = useRef<ImageData[]>([])
+  const historyIndexRef = useRef<number>(-1)
+  const onHistoryChangeRef = useRef(onHistoryChange)
+  const onCanvasChangeRef = useRef(onCanvasChange)
+
+  useEffect(() => {
+    onHistoryChangeRef.current = onHistoryChange
+  }, [onHistoryChange])
+
+  useEffect(() => {
+    onCanvasChangeRef.current = onCanvasChange
+  }, [onCanvasChange])
+
+  const notifyHistory = () => {
+    const idx = historyIndexRef.current
+    const len = historyRef.current.length
+    onHistoryChangeRef.current?.(idx > 0, idx >= 0 && idx < len - 1)
+  }
+
+  const pushHistory = (notifyChange = true) => {
+    const canvas = canvasRef.current
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx || canvas.width === 0 || canvas.height === 0) return
+
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    const nextHistory = historyRef.current.slice(0, historyIndexRef.current + 1)
+    nextHistory.push(imageData)
+
+    if (nextHistory.length > MAX_HISTORY) {
+      nextHistory.shift()
+    }
+
+    historyRef.current = nextHistory
+    historyIndexRef.current = nextHistory.length - 1
+    notifyHistory()
+    if (notifyChange) {
+      onCanvasChangeRef.current?.()
+    }
+  }
+
+  const restoreImageData = (imageData: ImageData) => {
+    const canvas = canvasRef.current
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx) return
+
+    const dpr = window.devicePixelRatio || 1
+    const { width: cssWidth, height: cssHeight } = cssSizeRef.current
+
+    ctx.save()
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+    if (
+      imageData.width === canvas.width &&
+      imageData.height === canvas.height
+    ) {
+      ctx.putImageData(imageData, 0, 0)
+    } else {
+      const offscreen = document.createElement('canvas')
+      offscreen.width = imageData.width
+      offscreen.height = imageData.height
+      const offCtx = offscreen.getContext('2d')
+      if (offCtx) {
+        offCtx.putImageData(imageData, 0, 0)
+        ctx.drawImage(offscreen, 0, 0)
+      }
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.restore()
+
+    if (cssWidth === 0 || cssHeight === 0) {
+      cssSizeRef.current = {
+        width: canvas.width / dpr,
+        height: canvas.height / dpr,
+      }
+    }
+  }
+
+  useImperativeHandle(ref, () => ({
+    undo: () => {
+      if (historyIndexRef.current <= 0) return
+      historyIndexRef.current -= 1
+      restoreImageData(historyRef.current[historyIndexRef.current])
+      notifyHistory()
+      onCanvasChangeRef.current?.()
+    },
+    redo: () => {
+      if (historyIndexRef.current >= historyRef.current.length - 1) return
+      historyIndexRef.current += 1
+      restoreImageData(historyRef.current[historyIndexRef.current])
+      notifyHistory()
+      onCanvasChangeRef.current?.()
+    },
+    exportDrawing: () => {
+      const canvas = canvasRef.current
+      if (!canvas || canvas.width === 0 || canvas.height === 0) return null
+
+      const dataUrl = canvas.toDataURL('image/png')
+
+      const maxThumbWidth = 360
+      const scale = Math.min(1, maxThumbWidth / canvas.width)
+      const thumbW = Math.max(1, Math.round(canvas.width * scale))
+      const thumbH = Math.max(1, Math.round(canvas.height * scale))
+      const thumbCanvas = document.createElement('canvas')
+      thumbCanvas.width = thumbW
+      thumbCanvas.height = thumbH
+      const thumbCtx = thumbCanvas.getContext('2d')
+      if (thumbCtx) {
+        thumbCtx.fillStyle = '#ffffff'
+        thumbCtx.fillRect(0, 0, thumbW, thumbH)
+        thumbCtx.drawImage(canvas, 0, 0, thumbW, thumbH)
+      }
+      const thumbnailUrl = thumbCanvas.toDataURL('image/webp', 0.82)
+
+      return { dataUrl, thumbnailUrl }
+    },
+    exportPngBlob: () =>
+      new Promise((resolve) => {
+        const canvas = canvasRef.current
+        if (!canvas || canvas.width === 0 || canvas.height === 0) {
+          resolve(null)
+          return
+        }
+        const exportCanvas = document.createElement('canvas')
+        exportCanvas.width = canvas.width
+        exportCanvas.height = canvas.height
+        const exportCtx = exportCanvas.getContext('2d')
+        if (!exportCtx) {
+          resolve(null)
+          return
+        }
+        exportCtx.fillStyle = '#ffffff'
+        exportCtx.fillRect(0, 0, exportCanvas.width, exportCanvas.height)
+        exportCtx.drawImage(canvas, 0, 0)
+        exportCanvas.toBlob((blob) => resolve(blob), 'image/png')
+      }),
+    loadDataUrl: (dataUrl: string) =>
+      new Promise((resolve) => {
+        const img = new Image()
+        img.onload = () => {
+          const canvas = canvasRef.current
+          const ctx = canvas?.getContext('2d')
+          if (!canvas || !ctx) {
+            resolve()
+            return
+          }
+          const { width: cssWidth, height: cssHeight } = cssSizeRef.current
+          const dpr = window.devicePixelRatio || 1
+          const targetCssW = cssWidth || canvas.width / dpr
+          const targetCssH = cssHeight || canvas.height / dpr
+
+          ctx.save()
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(0, 0, targetCssW, targetCssH)
+
+          const scale = Math.min(
+            targetCssW / img.width,
+            targetCssH / img.height,
+          )
+          const drawW = img.width * scale
+          const drawH = img.height * scale
+          const offsetX = (targetCssW - drawW) / 2
+          const offsetY = (targetCssH - drawH) / 2
+          ctx.drawImage(img, offsetX, offsetY, drawW, drawH)
+          ctx.restore()
+
+          historyRef.current = []
+          historyIndexRef.current = -1
+          pushHistory(false)
+          resolve()
+        }
+        img.onerror = () => resolve()
+        img.src = dataUrl
+      }),
+    clearCanvas: (preserveHistory = false) => {
+      const canvas = canvasRef.current
+      const ctx = canvas?.getContext('2d')
+      if (!canvas || !ctx) return
+
+      const { width: cssWidth, height: cssHeight } = cssSizeRef.current
+      const dpr = window.devicePixelRatio || 1
+      ctx.save()
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(
+        0,
+        0,
+        cssWidth || canvas.width / dpr,
+        cssHeight || canvas.height / dpr,
+      )
+      ctx.restore()
+
+      setFloatingText(null)
+      if (preserveHistory) {
+        pushHistory(true)
+      } else {
+        historyRef.current = []
+        historyIndexRef.current = -1
+        pushHistory(false)
+      }
+    },
+  }))
+
+  // Focus floating text input when it opens
+  useEffect(() => {
+    if (tool === 'text' && floatingText) {
+      textInputRef.current?.focus()
+    }
+  }, [tool, floatingText])
+
+  // Handle high-DPI scaling and resize without wiping the current drawing
+  useEffect(() => {
+    const container = containerRef.current
+    const canvas = canvasRef.current
+    if (!container || !canvas) return
+
+    const resizeCanvas = () => {
+      const rect = container.getBoundingClientRect()
+      const cssWidth = Math.max(1, Math.floor(rect.width))
+      const cssHeight = Math.max(1, Math.floor(rect.height))
+      const dpr = window.devicePixelRatio || 1
+      const targetWidth = Math.round(cssWidth * dpr)
+      const targetHeight = Math.round(cssHeight * dpr)
+
+      if (canvas.width === targetWidth && canvas.height === targetHeight) {
+        return
+      }
+
+      const prevWidth = cssSizeRef.current.width
+      const prevHeight = cssSizeRef.current.height
+      let tempCanvas: HTMLCanvasElement | null = null
+
+      if (canvas.width > 0 && canvas.height > 0 && prevWidth > 0 && prevHeight > 0) {
+        tempCanvas = document.createElement('canvas')
+        tempCanvas.width = canvas.width
+        tempCanvas.height = canvas.height
+        const tempCtx = tempCanvas.getContext('2d')
+        if (tempCtx) {
+          tempCtx.drawImage(canvas, 0, 0)
+        }
+      }
+
+      canvas.width = targetWidth
+      canvas.height = targetHeight
+      cssSizeRef.current = { width: cssWidth, height: cssHeight }
+
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, cssWidth, cssHeight)
+
+      if (tempCanvas) {
+        ctx.drawImage(tempCanvas, 0, 0, prevWidth, prevHeight)
+      }
+
+      if (historyRef.current.length === 0) {
+        pushHistory(false)
+      }
+    }
+
+    resizeCanvas()
+
+    const observer = new ResizeObserver(() => {
+      resizeCanvas()
+    })
+    observer.observe(container)
+
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
+
+  const getLocalPoint = (e: React.PointerEvent<HTMLCanvasElement>): Point => {
+    const canvas = canvasRef.current!
+    const rect = canvas.getBoundingClientRect()
+    return {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+    }
+  }
+
+  const commitFloatingText = (stateToCommit?: FloatingTextState | null) => {
+    const target = stateToCommit ?? floatingText
+    if (!target) return
+
+    const trimmed = target.value.trim()
+    setFloatingText(null)
+
+    if (!trimmed) return
+
+    const canvas = canvasRef.current
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx) return
+
+    const fontPx = TEXT_SIZE_PX[textSize]
+    ctx.save()
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.globalAlpha = 1
+    ctx.fillStyle = color
+    ctx.font = `700 ${fontPx}px ${KID_FONT_FAMILY}`
+    ctx.textBaseline = 'top'
+    ctx.fillText(trimmed, target.x, target.y)
+    ctx.restore()
+
+    pushHistory()
+  }
+
+  const scatterChalk = (
+    ctx: CanvasRenderingContext2D,
+    from: Point,
+    to: Point,
+    strokeWidth: number,
+    strokeColor: string,
+  ) => {
+    const dx = to.x - from.x
+    const dy = to.y - from.y
+    const dist = Math.hypot(dx, dy)
+    const steps = Math.max(1, Math.ceil(dist / 2))
+    const radius = Math.max(2, strokeWidth * 0.65)
+    const dotsPerStep = Math.max(6, Math.round(strokeWidth * 0.9))
+
+    ctx.save()
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.fillStyle = strokeColor
+
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps
+      const cx = from.x + dx * t
+      const cy = from.y + dy * t
+
+      for (let i = 0; i < dotsPerStep; i++) {
+        const angle = Math.random() * Math.PI * 2
+        const r = radius * Math.sqrt(Math.random())
+        const px = cx + Math.cos(angle) * r
+        const py = cy + Math.sin(angle) * r
+        const dotSize = 0.7 + Math.random() * 1.4
+
+        ctx.globalAlpha = 0.25 + Math.random() * 0.55
+        ctx.beginPath()
+        ctx.arc(px, py, dotSize, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+
+    ctx.restore()
+  }
+
+  const strokeSmoothPath = (
+    ctx: CanvasRenderingContext2D,
+    points: Point[],
+    strokeColor: string,
+    lineWidth: number,
+    alpha: number,
+    composite: GlobalCompositeOperation,
+  ) => {
+    if (points.length === 0) return
+
+    ctx.save()
+    ctx.globalCompositeOperation = composite
+    ctx.globalAlpha = alpha
+    ctx.strokeStyle = strokeColor
+    ctx.fillStyle = strokeColor
+    ctx.lineWidth = lineWidth
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+
+    if (points.length === 1) {
+      ctx.beginPath()
+      ctx.arc(points[0].x, points[0].y, lineWidth / 2, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+      return
+    }
+
+    ctx.beginPath()
+    ctx.moveTo(points[0].x, points[0].y)
+
+    for (let i = 1; i < points.length - 1; i++) {
+      const midX = (points[i].x + points[i + 1].x) / 2
+      const midY = (points[i].y + points[i + 1].y) / 2
+      ctx.quadraticCurveTo(points[i].x, points[i].y, midX, midY)
+    }
+
+    const last = points[points.length - 1]
+    ctx.lineTo(last.x, last.y)
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  const captureSnapshot = (canvas: HTMLCanvasElement) => {
+    if (!snapshotCanvasRef.current) {
+      snapshotCanvasRef.current = document.createElement('canvas')
+    }
+    const snap = snapshotCanvasRef.current
+    snap.width = canvas.width
+    snap.height = canvas.height
+    const snapCtx = snap.getContext('2d')
+    if (snapCtx) {
+      snapCtx.clearRect(0, 0, snap.width, snap.height)
+      snapCtx.drawImage(canvas, 0, 0)
+    }
+  }
+
+  const restoreSnapshot = (ctx: CanvasRenderingContext2D) => {
+    const snap = snapshotCanvasRef.current
+    if (!snap) return
+    const { width, height } = cssSizeRef.current
+    ctx.save()
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.globalAlpha = 1
+    ctx.clearRect(0, 0, width, height)
+    ctx.drawImage(snap, 0, 0, width, height)
+    ctx.restore()
+  }
+
+  const drawToolStroke = (ctx: CanvasRenderingContext2D, points: Point[]) => {
+    switch (tool) {
+      case 'pen':
+        strokeSmoothPath(ctx, points, color, thickness, 1, 'source-over')
+        break
+      case 'eraser':
+        strokeSmoothPath(
+          ctx,
+          points,
+          '#ffffff',
+          Math.max(8, thickness * 1.4),
+          1,
+          'source-over',
+        )
+        break
+      case 'marker':
+        restoreSnapshot(ctx)
+        strokeSmoothPath(
+          ctx,
+          points,
+          color,
+          Math.max(4, thickness * 1.5),
+          0.85,
+          'source-over',
+        )
+        break
+      case 'highlighter':
+        restoreSnapshot(ctx)
+        strokeSmoothPath(
+          ctx,
+          points,
+          color,
+          Math.max(12, thickness * 2.4),
+          0.35,
+          'multiply',
+        )
+        break
+      case 'chalk': {
+        if (points.length === 1) {
+          scatterChalk(ctx, points[0], points[0], thickness, color)
+        } else {
+          const prev = points[points.length - 2]
+          const curr = points[points.length - 1]
+          scatterChalk(ctx, prev, curr, thickness, color)
+        }
+        break
+      }
+    }
+  }
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return
+    const canvas = canvasRef.current
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx) return
+
+    const point = getLocalPoint(e)
+
+    if (tool === 'text') {
+      e.preventDefault()
+      if (floatingText) {
+        commitFloatingText(floatingText)
+        return
+      }
+      const { width, height } = cssSizeRef.current
+      const fontPx = TEXT_SIZE_PX[textSize]
+      const clampedX = Math.max(8, Math.min(point.x, Math.max(8, width - 220)))
+      const clampedY = Math.max(
+        8,
+        Math.min(point.y, Math.max(8, height - fontPx - 20)),
+      )
+      setFloatingText({ x: clampedX, y: clampedY, value: '' })
+      return
+    }
+
+    e.currentTarget.setPointerCapture(e.pointerId)
+    isDrawingRef.current = true
+
+    if (tool === 'shape') {
+      captureSnapshot(canvas)
+      shapeStartRef.current = point
+      shapeEndRef.current = point
+      return
+    }
+
+    pointsRef.current = [point]
+
+    if (tool === 'marker' || tool === 'highlighter') {
+      captureSnapshot(canvas)
+    }
+
+    drawToolStroke(ctx, pointsRef.current)
+  }
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isDrawingRef.current) return
+    const canvas = canvasRef.current
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx) return
+
+    const point = getLocalPoint(e)
+
+    if (tool === 'shape') {
+      const start = shapeStartRef.current
+      if (!start) return
+      shapeEndRef.current = point
+      restoreSnapshot(ctx)
+      drawShape(
+        ctx,
+        shapeType,
+        start.x,
+        start.y,
+        point.x,
+        point.y,
+        color,
+        thickness,
+        shapeFillMode,
+      )
+      return
+    }
+
+    const points = pointsRef.current
+    const last = points[points.length - 1]
+    if (last && Math.hypot(point.x - last.x, point.y - last.y) < 1) {
+      return
+    }
+
+    points.push(point)
+
+    if (tool === 'pen' || tool === 'eraser') {
+      if (points.length === 2) {
+        strokeSmoothPath(
+          ctx,
+          points,
+          tool === 'eraser' ? '#ffffff' : color,
+          tool === 'eraser' ? Math.max(8, thickness * 1.4) : thickness,
+          1,
+          'source-over',
+        )
+      } else {
+        const p0 = points[points.length - 3]
+        const p1 = points[points.length - 2]
+        const p2 = points[points.length - 1]
+        const startMid = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 }
+        const endMid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 }
+        ctx.save()
+        ctx.globalCompositeOperation = 'source-over'
+        ctx.globalAlpha = 1
+        ctx.strokeStyle = tool === 'eraser' ? '#ffffff' : color
+        ctx.lineWidth =
+          tool === 'eraser' ? Math.max(8, thickness * 1.4) : thickness
+        ctx.lineCap = 'round'
+        ctx.lineJoin = 'round'
+        ctx.beginPath()
+        ctx.moveTo(startMid.x, startMid.y)
+        ctx.quadraticCurveTo(p1.x, p1.y, endMid.x, endMid.y)
+        ctx.stroke()
+        ctx.restore()
+      }
+      return
+    }
+
+    drawToolStroke(ctx, points)
+  }
+
+  const finishStroke = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isDrawingRef.current) return
+    isDrawingRef.current = false
+
+    const canvas = canvasRef.current
+    const ctx = canvas?.getContext('2d')
+
+    if (tool === 'shape') {
+      const start = shapeStartRef.current
+      const end = shapeEndRef.current
+      shapeStartRef.current = null
+      shapeEndRef.current = null
+
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId)
+      }
+
+      if (ctx && start && end && Math.hypot(end.x - start.x, end.y - start.y) >= 3) {
+        restoreSnapshot(ctx)
+        drawShape(
+          ctx,
+          shapeType,
+          start.x,
+          start.y,
+          end.x,
+          end.y,
+          color,
+          thickness,
+          shapeFillMode,
+        )
+        pushHistory()
+      } else if (ctx) {
+        restoreSnapshot(ctx)
+      }
+      return
+    }
+
+    const points = pointsRef.current
+
+    if (ctx && (tool === 'pen' || tool === 'eraser') && points.length >= 2) {
+      const pPrev = points[points.length - 2]
+      const pLast = points[points.length - 1]
+      const mid = { x: (pPrev.x + pLast.x) / 2, y: (pPrev.y + pLast.y) / 2 }
+      ctx.save()
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.globalAlpha = 1
+      ctx.strokeStyle = tool === 'eraser' ? '#ffffff' : color
+      ctx.lineWidth =
+        tool === 'eraser' ? Math.max(8, thickness * 1.4) : thickness
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.beginPath()
+      ctx.moveTo(mid.x, mid.y)
+      ctx.lineTo(pLast.x, pLast.y)
+      ctx.stroke()
+      ctx.restore()
+    }
+
+    pointsRef.current = []
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    }
+
+    pushHistory()
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative flex-1 w-full h-full bg-white rounded-3xl shadow-sm border-2 border-slate-200/80 overflow-hidden"
+    >
+      <canvas
+        ref={canvasRef}
+        aria-label="Drawing canvas"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishStroke}
+        onPointerCancel={finishStroke}
+        style={{ touchAction: 'none' }}
+        className={`block w-full h-full touch-none ${
+          tool === 'text' ? 'cursor-text' : 'cursor-crosshair'
+        }`}
+      />
+
+      {tool === 'text' && floatingText && (
+        <div
+          className="absolute flex items-center gap-1.5"
+          style={{
+            left: `${floatingText.x}px`,
+            top: `${floatingText.y}px`,
+          }}
+        >
+          <input
+            ref={textInputRef}
+            type="text"
+            aria-label="Enter text for drawing"
+            placeholder="Type here..."
+            value={floatingText.value}
+            onChange={(e) =>
+              setFloatingText((prev) =>
+                prev ? { ...prev, value: e.target.value } : null,
+              )
+            }
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                commitFloatingText()
+              } else if (e.key === 'Escape') {
+                e.preventDefault()
+                setFloatingText(null)
+              }
+            }}
+            onBlur={() => commitFloatingText()}
+            style={{
+              color,
+              fontSize: `${TEXT_SIZE_PX[textSize]}px`,
+              fontFamily: KID_FONT_FAMILY,
+              lineHeight: 1.15,
+            }}
+            className="min-w-44 max-w-[65vw] font-bold bg-white/85 backdrop-blur-xs border-2 border-sky-400 rounded-2xl px-3 py-1 shadow-md focus:outline-none"
+          />
+          <button
+            type="button"
+            aria-label="Place text on canvas"
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => commitFloatingText()}
+            className="min-h-11 min-w-11 rounded-2xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white shadow-md inline-flex items-center justify-center cursor-pointer"
+          >
+            <Check className="w-6 h-6" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
