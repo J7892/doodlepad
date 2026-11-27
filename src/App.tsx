@@ -177,10 +177,10 @@ const PAPER_STYLES: { id: PaperStyle; label: string }[] = [
 ]
 
 const BRUSH_SIZES: BrushSizeOption[] = [
-  { id: 'sm', label: 'Small', value: 4, dotClass: 'w-2 h-2' },
-  { id: 'md', label: 'Medium', value: 10, dotClass: 'w-3.5 h-3.5' },
-  { id: 'lg', label: 'Large', value: 20, dotClass: 'w-5 h-5' },
-  { id: 'xl', label: 'Jumbo', value: 36, dotClass: 'w-7 h-7' },
+  { id: 'sm', label: 'Small', value: 4, dotClass: 'w-1.5 h-1.5' },
+  { id: 'md', label: 'Medium', value: 10, dotClass: 'w-2.5 h-2.5' },
+  { id: 'lg', label: 'Large', value: 20, dotClass: 'w-4 h-4' },
+  { id: 'xl', label: 'Jumbo', value: 36, dotClass: 'w-5.5 h-5.5' },
 ]
 
 const MAIN_COLORS: ColorOption[] = [
@@ -444,20 +444,20 @@ export function App() {
     <div className="h-dvh w-screen overflow-hidden select-none flex flex-col bg-slate-100">
       {/* Top Bar */}
       <header
-        className="shrink-0 bg-white/95 border-b border-slate-200 px-3 sm:px-5 py-2 flex items-center justify-between gap-2"
+        className="shrink-0 bg-white/95 border-b border-slate-200 px-2.5 sm:px-3.5 py-1.5 flex items-center justify-between gap-1.5"
         style={{
-          paddingTop: 'max(0.5rem, env(safe-area-inset-top, 0px))',
-          paddingLeft: 'max(0.75rem, env(safe-area-inset-left, 0px))',
-          paddingRight: 'max(0.75rem, env(safe-area-inset-right, 0px))',
+          paddingTop: 'max(0.375rem, env(safe-area-inset-top, 0px))',
+          paddingLeft: 'max(0.625rem, env(safe-area-inset-left, 0px))',
+          paddingRight: 'max(0.625rem, env(safe-area-inset-right, 0px))',
         }}
       >
         {/* Left: Brand + Gallery + New */}
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 pr-1 sm:pr-2">
-            <span className="inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-500 text-white shadow-sm">
-              <Palette className="w-6 h-6" aria-hidden="true" />
+        <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 pr-0.5 sm:pr-1.5">
+            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 text-white shadow-sm">
+              <Palette className="w-5 h-5" aria-hidden="true" />
             </span>
-            <h1 className="hidden md:block text-xl font-extrabold tracking-tight text-slate-800">
+            <h1 className="hidden md:block text-lg font-extrabold tracking-tight text-slate-800">
               DoodlePad
             </h1>
           </div>
@@ -466,9 +466,9 @@ export function App() {
             type="button"
             onClick={() => setIsGalleryOpen(true)}
             aria-label="My Drawings"
-            className="min-h-11 min-w-11 px-3 rounded-2xl bg-amber-100 hover:bg-amber-200 active:scale-95 text-amber-900 font-bold text-sm inline-flex items-center justify-center gap-2 transition cursor-pointer"
+            className="min-h-9 min-w-9 px-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 active:scale-95 text-amber-900 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
           >
-            <Images className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <Images className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">My Drawings</span>
           </button>
 
@@ -476,9 +476,9 @@ export function App() {
             type="button"
             onClick={handleNewDrawing}
             aria-label="New Drawing"
-            className="min-h-11 min-w-11 px-3 rounded-2xl bg-emerald-100 hover:bg-emerald-200 active:scale-95 text-emerald-900 font-bold text-sm inline-flex items-center justify-center gap-2 transition cursor-pointer"
+            className="min-h-9 min-w-9 px-2.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 active:scale-95 text-emerald-900 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
           >
-            <FilePlus2 className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <FilePlus2 className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">New</span>
           </button>
 
@@ -486,9 +486,9 @@ export function App() {
             type="button"
             onClick={() => setIsClearConfirmOpen(true)}
             aria-label="Clear Canvas"
-            className="min-h-11 min-w-11 px-3 rounded-2xl bg-rose-100 hover:bg-rose-200 active:scale-95 text-rose-900 font-bold text-sm inline-flex items-center justify-center gap-2 transition cursor-pointer"
+            className="min-h-9 min-w-9 px-2.5 rounded-xl bg-rose-100 hover:bg-rose-200 active:scale-95 text-rose-900 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
           >
-            <Trash2 className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="hidden md:inline">Clear</span>
           </button>
 
@@ -496,13 +496,13 @@ export function App() {
             type="button"
             popoverTarget="paper-style-popover"
             aria-label="Paper Background"
-            className={`min-h-11 min-w-11 px-3 rounded-2xl active:scale-95 font-bold text-sm inline-flex items-center justify-center gap-2 transition cursor-pointer ${
+            className={`min-h-9 min-w-9 px-2.5 rounded-xl active:scale-95 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
               paperStyle !== 'plain'
                 ? 'bg-sky-100 text-sky-900 ring-2 ring-sky-400'
                 : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
             }`}
           >
-            <Grid3x3 className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <Grid3x3 className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="hidden lg:inline">Paper</span>
           </button>
 
@@ -511,12 +511,12 @@ export function App() {
             id="paper-style-popover"
             popover="auto"
             aria-label="Paper background options"
-            className="rounded-3xl bg-white p-3 shadow-2xl border-2 border-slate-200 w-56"
+            className="rounded-2xl bg-white p-2.5 shadow-2xl border-2 border-slate-200 w-48"
           >
-            <p className="text-xs font-extrabold text-slate-500 uppercase tracking-wide px-2 mb-2">
+            <p className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide px-2 mb-1.5">
               Paper Style
             </p>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1">
               {PAPER_STYLES.map((style) => {
                 const isSelected = paperStyle === style.id
                 return (
@@ -528,7 +528,7 @@ export function App() {
                       setPaperStyle(style.id)
                       paperPopoverRef.current?.hidePopover()
                     }}
-                    className={`min-h-11 px-3 rounded-2xl font-bold text-sm text-left flex items-center justify-between transition cursor-pointer ${
+                    className={`min-h-9 px-2.5 rounded-xl font-bold text-xs text-left flex items-center justify-between transition cursor-pointer ${
                       isSelected
                         ? 'bg-sky-500 text-white'
                         : 'bg-slate-50 hover:bg-slate-100 text-slate-700'
@@ -536,7 +536,7 @@ export function App() {
                   >
                     <span>{style.label}</span>
                     {isSelected && (
-                      <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     )}
                   </button>
                 )
@@ -546,13 +546,13 @@ export function App() {
         </div>
 
         {/* Center/Right: Saved indicator, Undo, Redo, Share */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {saveState === 'saved' && (
             <span
               aria-live="polite"
-              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200"
+              className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold border border-emerald-200"
             >
-              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+              <Check className="w-3 h-3" aria-hidden="true" />
               <span>Saved</span>
             </span>
           )}
@@ -561,9 +561,9 @@ export function App() {
             onClick={() => canvasHandleRef.current?.undo()}
             disabled={!canUndo}
             aria-label="Undo"
-            className="min-h-11 min-w-11 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 disabled:opacity-40 disabled:pointer-events-none text-slate-700 font-bold text-sm inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+            className="min-h-9 min-w-9 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 disabled:opacity-40 disabled:pointer-events-none text-slate-700 font-bold text-xs inline-flex items-center justify-center gap-1 transition cursor-pointer"
           >
-            <Undo2 className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <Undo2 className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="hidden lg:inline">Undo</span>
           </button>
 
@@ -572,9 +572,9 @@ export function App() {
             onClick={() => canvasHandleRef.current?.redo()}
             disabled={!canRedo}
             aria-label="Redo"
-            className="min-h-11 min-w-11 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 disabled:opacity-40 disabled:pointer-events-none text-slate-700 font-bold text-sm inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+            className="min-h-9 min-w-9 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 disabled:opacity-40 disabled:pointer-events-none text-slate-700 font-bold text-xs inline-flex items-center justify-center gap-1 transition cursor-pointer"
           >
-            <Redo2 className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <Redo2 className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="hidden lg:inline">Redo</span>
           </button>
 
@@ -582,9 +582,9 @@ export function App() {
             type="button"
             onClick={handleOpenShare}
             aria-label="Share"
-            className="min-h-11 min-w-11 px-3.5 rounded-2xl bg-sky-500 hover:bg-sky-600 active:scale-95 text-white font-bold text-sm inline-flex items-center justify-center gap-2 shadow-sm transition cursor-pointer"
+            className="min-h-9 min-w-9 px-3 rounded-xl bg-sky-500 hover:bg-sky-600 active:scale-95 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer"
           >
-            <Share2 className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <Share2 className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">Share</span>
           </button>
         </div>
@@ -595,7 +595,7 @@ export function App() {
         onPointerDownCapture={() => {
           if (isSubBarOpen) setIsSubBarOpen(false)
         }}
-        className="relative flex-1 min-h-0 p-2 sm:p-4 flex"
+        className="relative flex-1 min-h-0 p-1 sm:p-1.5 flex"
       >
         <DrawingCanvas
           ref={canvasHandleRef}
@@ -631,15 +631,15 @@ export function App() {
                   ? 'Text options'
                   : 'Sticker options'
             }
-            className="absolute bottom-full left-0 right-0 z-20 bg-indigo-50/95 backdrop-blur-xs border-t border-indigo-200/80 shadow-md px-3 sm:px-5 py-2"
+            className="absolute bottom-full left-0 right-0 z-20 bg-indigo-50/95 backdrop-blur-xs border-t border-indigo-200/80 shadow-md px-2.5 sm:px-4 py-1.5"
           >
-          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
             {activeTool === 'shape' && (
               <>
                 <div
                   role="group"
                   aria-label="Basic shapes"
-                  className="flex items-center gap-1.5"
+                  className="flex items-center gap-1"
                 >
                   {QUICK_SHAPES.map((shape) => {
                     const Icon = shape.icon
@@ -654,13 +654,13 @@ export function App() {
                           setShapeType(shape.id)
                           setIsSubBarOpen(false)
                         }}
-                        className={`min-h-11 min-w-11 px-3 rounded-2xl border-2 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
+                        className={`min-h-9 min-w-9 px-2.5 rounded-xl border-2 font-bold text-xs inline-flex items-center justify-center gap-1 transition active:scale-95 cursor-pointer ${
                           isSelected
                             ? 'bg-indigo-500 text-white border-indigo-600 shadow-sm'
                             : 'bg-white hover:bg-indigo-100 text-slate-700 border-indigo-200'
                         }`}
                       >
-                        <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+                        <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                         <span className="hidden sm:inline">{shape.label}</span>
                       </button>
                     )
@@ -670,13 +670,13 @@ export function App() {
                     type="button"
                     popoverTarget="more-shapes-popover"
                     aria-label="More shapes"
-                    className={`min-h-11 min-w-11 px-3 rounded-2xl border-2 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
+                    className={`min-h-9 min-w-9 px-2.5 rounded-xl border-2 font-bold text-xs inline-flex items-center justify-center gap-1 transition active:scale-95 cursor-pointer ${
                       isMoreShapeActive
                         ? 'bg-indigo-500 text-white border-indigo-600 shadow-sm'
                         : 'bg-white hover:bg-indigo-100 text-slate-700 border-indigo-200'
                     }`}
                   >
-                    <Plus className="w-5 h-5 shrink-0" aria-hidden="true" />
+                    <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>More Shapes</span>
                   </button>
 
@@ -685,12 +685,12 @@ export function App() {
                     id="more-shapes-popover"
                     popover="auto"
                     aria-label="More shapes palette"
-                    className="dock-popover rounded-3xl bg-white p-4 shadow-2xl border-2 border-slate-200 w-[min(92vw,20rem)]"
+                    className="dock-popover rounded-2xl bg-white p-3 shadow-2xl border-2 border-slate-200 w-[min(90vw,16.5rem)]"
                   >
-                    <p className="text-sm font-extrabold text-slate-800 mb-3">
+                    <p className="text-xs font-extrabold text-slate-800 mb-2">
                       More Shapes
                     </p>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-3 gap-1.5">
                       {MORE_SHAPES.map((shape) => {
                         const Icon = shape.icon
                         const isSelected = shapeType === shape.id
@@ -705,14 +705,14 @@ export function App() {
                               shapesPopoverRef.current?.hidePopover()
                               setIsSubBarOpen(false)
                             }}
-                            className={`min-h-14 px-2 py-2 rounded-2xl border-2 font-bold text-xs flex flex-col items-center justify-center gap-1 transition active:scale-95 cursor-pointer ${
+                            className={`min-h-11 px-1.5 py-1.5 rounded-xl border-2 font-bold text-[11px] flex flex-col items-center justify-center gap-0.5 transition active:scale-95 cursor-pointer ${
                               isSelected
                                 ? 'bg-indigo-500 text-white border-indigo-600 shadow-sm'
                                 : 'bg-slate-50 hover:bg-indigo-50 text-slate-700 border-slate-200'
                             }`}
                           >
                             <Icon
-                              className="w-5 h-5 shrink-0"
+                              className="w-4 h-4 shrink-0"
                               aria-hidden="true"
                             />
                             <span>{shape.label}</span>
@@ -726,13 +726,13 @@ export function App() {
                 <div
                   role="group"
                   aria-label="Shape fill mode"
-                  className="flex items-center gap-1 bg-white p-1 rounded-2xl border border-indigo-200"
+                  className="flex items-center gap-1 bg-white p-0.5 rounded-xl border border-indigo-200"
                 >
                   <button
                     type="button"
                     aria-pressed={shapeFillMode === 'outline'}
                     onClick={() => setShapeFillMode('outline')}
-                    className={`min-h-11 px-3 rounded-xl font-bold text-xs sm:text-sm transition cursor-pointer ${
+                    className={`min-h-8 px-2.5 rounded-lg font-bold text-xs transition cursor-pointer ${
                       shapeFillMode === 'outline'
                         ? 'bg-indigo-500 text-white shadow-xs'
                         : 'text-slate-700 hover:bg-slate-100'
@@ -744,7 +744,7 @@ export function App() {
                     type="button"
                     aria-pressed={shapeFillMode === 'filled'}
                     onClick={() => setShapeFillMode('filled')}
-                    className={`min-h-11 px-3 rounded-xl font-bold text-xs sm:text-sm transition cursor-pointer ${
+                    className={`min-h-8 px-2.5 rounded-lg font-bold text-xs transition cursor-pointer ${
                       shapeFillMode === 'filled'
                         ? 'bg-indigo-500 text-white shadow-xs'
                         : 'text-slate-700 hover:bg-slate-100'
@@ -760,9 +760,9 @@ export function App() {
               <div
                 role="group"
                 aria-label="Text size"
-                className="flex items-center gap-2"
+                className="flex items-center gap-1.5"
               >
-                <span className="text-xs sm:text-sm font-bold text-teal-900">
+                <span className="text-xs font-bold text-teal-900">
                   Text Size:
                 </span>
                 {TEXT_SIZES.map((sz) => {
@@ -778,7 +778,7 @@ export function App() {
                         setTextSize(sz.id)
                         setIsSubBarOpen(false)
                       }}
-                      className={`min-h-11 min-w-11 px-3 rounded-2xl border-2 font-extrabold text-sm transition active:scale-95 cursor-pointer ${
+                      className={`min-h-9 min-w-9 px-2.5 rounded-xl border-2 font-extrabold text-xs transition active:scale-95 cursor-pointer ${
                         isSelected
                           ? 'bg-teal-500 text-white border-teal-600 shadow-sm'
                           : 'bg-white hover:bg-teal-100 text-slate-700 border-teal-200'
@@ -799,7 +799,7 @@ export function App() {
                 <div
                   role="group"
                   aria-label="Stickers"
-                  className="flex items-center gap-1.5 flex-wrap justify-center"
+                  className="flex items-center gap-1 flex-wrap justify-center"
                 >
                   {STAMPS.map((stamp) => {
                     const isSelected = stampEmoji === stamp.emoji
@@ -813,7 +813,7 @@ export function App() {
                           setStampEmoji(stamp.emoji)
                           setIsSubBarOpen(false)
                         }}
-                        className={`min-h-11 min-w-11 rounded-2xl border-2 text-2xl inline-flex items-center justify-center transition active:scale-95 cursor-pointer ${
+                        className={`min-h-9 min-w-9 rounded-xl border-2 text-lg inline-flex items-center justify-center transition active:scale-95 cursor-pointer ${
                           isSelected
                             ? 'bg-pink-500 border-pink-600 shadow-sm scale-105'
                             : 'bg-white hover:bg-pink-50 border-pink-200'
@@ -828,7 +828,7 @@ export function App() {
                 <div
                   role="group"
                   aria-label="Sticker size"
-                  className="flex items-center gap-1 bg-white p-1 rounded-2xl border border-pink-200"
+                  className="flex items-center gap-1 bg-white p-0.5 rounded-xl border border-pink-200"
                 >
                   {STAMP_SIZES.map((sz) => {
                     const isSelected = stampSize === sz.id
@@ -839,7 +839,7 @@ export function App() {
                         aria-label={sz.label}
                         aria-pressed={isSelected}
                         onClick={() => setStampSize(sz.id)}
-                        className={`min-h-11 min-w-11 px-3 rounded-xl font-extrabold text-sm transition cursor-pointer ${
+                        className={`min-h-8 min-w-8 px-2 rounded-lg font-extrabold text-xs transition cursor-pointer ${
                           isSelected
                             ? 'bg-pink-500 text-white shadow-xs'
                             : 'text-slate-700 hover:bg-pink-50'
@@ -859,19 +859,19 @@ export function App() {
       {/* Bottom Dock */}
       <footer
         aria-label="Drawing tools"
-        className="bg-white/95 border-t border-slate-200 px-3 sm:px-5 py-2.5"
+        className="bg-white/95 border-t border-slate-200 px-2.5 sm:px-3.5 py-1.5"
         style={{
-          paddingBottom: 'max(0.625rem, env(safe-area-inset-bottom, 0px))',
-          paddingLeft: 'max(0.75rem, env(safe-area-inset-left, 0px))',
-          paddingRight: 'max(0.75rem, env(safe-area-inset-right, 0px))',
+          paddingBottom: 'max(0.375rem, env(safe-area-inset-bottom, 0px))',
+          paddingLeft: 'max(0.625rem, env(safe-area-inset-left, 0px))',
+          paddingRight: 'max(0.625rem, env(safe-area-inset-right, 0px))',
         }}
       >
-        <div className="max-w-7xl mx-auto flex flex-nowrap overflow-x-auto sm:overflow-visible sm:flex-wrap items-center justify-start sm:justify-center xl:justify-between gap-2.5 sm:gap-3">
+        <div className="max-w-7xl mx-auto flex flex-nowrap overflow-x-auto sm:overflow-visible sm:flex-wrap items-center justify-start sm:justify-center xl:justify-between gap-2">
           {/* Tools */}
           <div
             role="group"
             aria-label="Tools"
-            className="flex items-center gap-1.5 sm:gap-2 shrink-0"
+            className="flex items-center gap-1 shrink-0"
           >
             {TOOLS.map((tool) => {
               const Icon = tool.icon
@@ -899,18 +899,18 @@ export function App() {
                       setIsSubBarOpen(false)
                     }
                   }}
-                  className={`min-h-11 min-w-11 px-3 rounded-2xl border-2 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
+                  className={`min-h-9 min-w-9 px-2.5 rounded-xl border-2 font-bold text-xs inline-flex items-center justify-center gap-1 transition active:scale-95 cursor-pointer ${
                     isSelected
                       ? tool.activeClasses
                       : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                   }`}
                 >
                   {tool.id === 'stamp' && isSelected ? (
-                    <span className="text-lg leading-none" aria-hidden="true">
+                    <span className="text-base leading-none" aria-hidden="true">
                       {stampEmoji}
                     </span>
                   ) : (
-                    <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+                    <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                   )}
                   <span className="hidden md:inline">{tool.label}</span>
                 </button>
@@ -922,9 +922,9 @@ export function App() {
           <div
             role="group"
             aria-label="Brush thickness"
-            className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-2xl shrink-0"
+            className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl shrink-0"
           >
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5">
               {BRUSH_SIZES.map((size) => {
                 const isSelected = thickness === size.value
                 return (
@@ -934,7 +934,7 @@ export function App() {
                     aria-label={`${size.label} thickness`}
                     aria-pressed={isSelected}
                     onClick={() => setThickness(size.value)}
-                    className={`min-h-11 min-w-11 rounded-xl inline-flex items-center justify-center transition active:scale-95 cursor-pointer ${
+                    className={`min-h-8 min-w-8 rounded-lg inline-flex items-center justify-center transition active:scale-95 cursor-pointer ${
                       isSelected
                         ? 'bg-white shadow-sm ring-2 ring-sky-500'
                         : 'hover:bg-white/70'
@@ -953,7 +953,7 @@ export function App() {
               })}
             </div>
 
-            <div className="flex items-center gap-2 px-2">
+            <div className="flex items-center gap-1.5 px-1.5">
               <label htmlFor="thickness-slider" className="sr-only">
                 Fine brush thickness
               </label>
@@ -965,9 +965,9 @@ export function App() {
                 step={1}
                 value={thickness}
                 onChange={(e) => setThickness(Number(e.target.value))}
-                className="w-24 sm:w-28 min-h-11 accent-sky-500 cursor-pointer"
+                className="w-20 sm:w-24 min-h-8 accent-sky-500 cursor-pointer"
               />
-              <span className="text-xs font-bold text-slate-600 w-7 text-right tabular-nums">
+              <span className="text-[11px] font-bold text-slate-600 w-6 text-right tabular-nums">
                 {thickness}
               </span>
             </div>
@@ -977,7 +977,7 @@ export function App() {
           <div
             role="group"
             aria-label="Colors"
-            className="flex items-center gap-1.5 sm:gap-2 shrink-0"
+            className="flex items-center gap-1.5 shrink-0"
           >
             {MAIN_COLORS.map((color) => {
               const isSelected =
@@ -990,9 +990,9 @@ export function App() {
                   aria-label={color.label}
                   aria-pressed={isSelected}
                   onClick={() => selectColor(color.hex)}
-                  className={`min-h-11 min-w-11 rounded-full transition active:scale-95 cursor-pointer flex items-center justify-center ${
+                  className={`min-h-8 min-w-8 sm:min-h-9 sm:min-w-9 rounded-full transition active:scale-95 cursor-pointer flex items-center justify-center ${
                     isSelected
-                      ? 'ring-4 ring-sky-500 ring-offset-2 scale-105'
+                      ? 'ring-3 ring-sky-500 ring-offset-1 scale-105'
                       : 'ring-2 ring-slate-200 hover:scale-105'
                   }`}
                   style={{ backgroundColor: color.hex }}
@@ -1004,9 +1004,9 @@ export function App() {
               type="button"
               popoverTarget="color-palette-popover"
               aria-label="More colors"
-              className={`min-h-11 min-w-11 rounded-full transition active:scale-95 cursor-pointer inline-flex items-center justify-center text-white shadow-sm ${
+              className={`min-h-8 min-w-8 sm:min-h-9 sm:min-w-9 rounded-full transition active:scale-95 cursor-pointer inline-flex items-center justify-center text-white shadow-sm ${
                 !isMainColor && activeTool !== 'eraser'
-                  ? 'ring-4 ring-sky-500 ring-offset-2 scale-105'
+                  ? 'ring-3 ring-sky-500 ring-offset-1 scale-105'
                   : 'ring-2 ring-slate-200 hover:scale-105'
               }`}
               style={{
@@ -1014,8 +1014,8 @@ export function App() {
                   'conic-gradient(#ef4444, #f97316, #facc15, #22c55e, #3b82f6, #a855f7, #ec4899, #ef4444)',
               }}
             >
-              <span className="w-7 h-7 rounded-full bg-white/90 text-slate-800 inline-flex items-center justify-center shadow-xs">
-                <Plus className="w-5 h-5 stroke-[2.5]" aria-hidden="true" />
+              <span className="w-5 h-5 rounded-full bg-white/90 text-slate-800 inline-flex items-center justify-center shadow-xs">
+                <Plus className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
               </span>
             </button>
 
@@ -1025,20 +1025,20 @@ export function App() {
               id="color-palette-popover"
               popover="auto"
               aria-label="More colors palette"
-              className="dock-popover rounded-3xl bg-white p-4 shadow-2xl border-2 border-slate-200 w-[min(92vw,22rem)]"
+              className="dock-popover rounded-2xl bg-white p-3 shadow-2xl border-2 border-slate-200 w-[min(90vw,18rem)]"
             >
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-sm font-extrabold text-slate-800">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-extrabold text-slate-800">
                   Pick a Color
                 </span>
                 <span
-                  className="w-7 h-7 rounded-full border-2 border-slate-200 shadow-xs"
+                  className="w-5 h-5 rounded-full border-2 border-slate-200 shadow-xs"
                   style={{ backgroundColor: activeColor }}
                   aria-hidden="true"
                 />
               </div>
 
-              <div className="grid grid-cols-6 gap-2 mb-4">
+              <div className="grid grid-cols-6 gap-1.5 mb-3">
                 {EXPANDED_COLORS.map((color) => {
                   const isSelected =
                     activeColor.toLowerCase() === color.hex.toLowerCase() &&
@@ -1053,9 +1053,9 @@ export function App() {
                         selectColor(color.hex)
                         colorPopoverRef.current?.hidePopover()
                       }}
-                      className={`min-h-11 min-w-11 rounded-full transition active:scale-95 cursor-pointer ${
+                      className={`min-h-8 min-w-8 rounded-full transition active:scale-95 cursor-pointer ${
                         isSelected
-                          ? 'ring-4 ring-sky-500 ring-offset-1 scale-105'
+                          ? 'ring-3 ring-sky-500 ring-offset-1 scale-105'
                           : 'ring-2 ring-slate-200 hover:scale-105'
                       }`}
                       style={{ backgroundColor: color.hex }}
@@ -1064,10 +1064,10 @@ export function App() {
                 })}
               </div>
 
-              <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-200">
+              <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-200">
                 <label
                   htmlFor="custom-color-wheel"
-                  className="text-sm font-bold text-slate-700"
+                  className="text-xs font-bold text-slate-700"
                 >
                   Custom Color
                 </label>
@@ -1076,7 +1076,7 @@ export function App() {
                   type="color"
                   value={activeColor}
                   onChange={(e) => selectColor(e.target.value)}
-                  className="min-h-11 min-w-14 p-1 rounded-xl border-2 border-slate-200 bg-white cursor-pointer"
+                  className="min-h-8 min-w-12 p-0.5 rounded-lg border-2 border-slate-200 bg-white cursor-pointer"
                 />
               </div>
             </div>
@@ -1117,30 +1117,30 @@ export function App() {
             setIsClearConfirmOpen(false)
           }
         }}
-        className="m-auto w-[min(90vw,22rem)] rounded-3xl bg-white p-6 shadow-2xl border-2 border-slate-200 backdrop:bg-slate-900/50 backdrop:backdrop-blur-xs text-center"
+        className="m-auto w-[min(88vw,19rem)] rounded-2xl bg-white p-4 shadow-2xl border-2 border-slate-200 backdrop:bg-slate-900/50 backdrop:backdrop-blur-xs text-center"
       >
         <h2
           id="clear-dialog-title"
-          className="text-lg font-extrabold text-slate-800 mb-2"
+          className="text-base font-extrabold text-slate-800 mb-1.5"
         >
           Clear Canvas?
         </h2>
-        <p className="text-sm text-slate-600 mb-5">
+        <p className="text-xs text-slate-600 mb-4">
           This will erase your current drawing. You can still tap Undo to bring
           it back!
         </p>
-        <div className="flex items-center justify-center gap-3">
+        <div className="flex items-center justify-center gap-2.5">
           <button
             type="button"
             onClick={() => setIsClearConfirmOpen(false)}
-            className="min-h-11 px-5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm transition cursor-pointer"
+            className="min-h-9 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleConfirmClear}
-            className="min-h-11 px-5 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm shadow-sm transition cursor-pointer"
+            className="min-h-9 px-4 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs shadow-sm transition cursor-pointer"
           >
             Yes, Clear
           </button>

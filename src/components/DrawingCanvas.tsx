@@ -1093,7 +1093,7 @@ export function DrawingCanvas({
   return (
     <div
       ref={containerRef}
-      className="relative flex-1 w-full h-full bg-white rounded-3xl shadow-sm border-2 border-slate-200/80 overflow-hidden"
+      className="relative flex-1 w-full h-full bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden"
     >
       <canvas
         ref={canvasRef}

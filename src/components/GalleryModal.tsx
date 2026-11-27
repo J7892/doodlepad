@@ -75,19 +75,19 @@ export function GalleryModal({
           handleClose()
         }
       }}
-      className="m-auto w-[min(94vw,56rem)] max-h-[86dvh] rounded-3xl bg-white p-0 shadow-2xl border-2 border-slate-200 backdrop:bg-slate-900/50 backdrop:backdrop-blur-xs overflow-hidden"
+      className="m-auto w-[min(92vw,46rem)] max-h-[80dvh] rounded-2xl bg-white p-0 shadow-2xl border-2 border-slate-200 backdrop:bg-slate-900/50 backdrop:backdrop-blur-xs overflow-hidden"
     >
-      <div className="flex flex-col max-h-[86dvh]">
+      <div className="flex flex-col max-h-[80dvh]">
         {/* Modal Header */}
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 bg-amber-50/70">
+        <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-200 bg-amber-50/70">
           <h2
             id="gallery-title"
-            className="text-xl font-extrabold text-slate-800"
+            className="text-base font-extrabold text-slate-800"
           >
             My Drawings
           </h2>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -96,9 +96,9 @@ export function GalleryModal({
                 onNewDrawing()
                 onClose()
               }}
-              className="min-h-11 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-bold text-sm inline-flex items-center gap-2 shadow-sm transition cursor-pointer"
+              className="min-h-9 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm transition cursor-pointer"
             >
-              <FilePlus2 className="w-5 h-5" aria-hidden="true" />
+              <FilePlus2 className="w-4 h-4" aria-hidden="true" />
               <span>New Drawing</span>
             </button>
 
@@ -106,26 +106,26 @@ export function GalleryModal({
               type="button"
               onClick={handleClose}
               aria-label="Close gallery"
-              className="min-h-11 min-w-11 rounded-2xl bg-white hover:bg-slate-100 active:scale-95 text-slate-700 border border-slate-200 inline-flex items-center justify-center transition cursor-pointer"
+              className="min-h-9 min-w-9 rounded-xl bg-white hover:bg-slate-100 active:scale-95 text-slate-700 border border-slate-200 inline-flex items-center justify-center transition cursor-pointer"
             >
-              <X className="w-5 h-5" aria-hidden="true" />
+              <X className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         </div>
 
         {/* Gallery Grid */}
-        <div className="p-5 overflow-y-auto flex-1">
+        <div className="p-4 overflow-y-auto flex-1">
           {drawings.length === 0 ? (
-            <div className="py-16 text-center">
-              <p className="text-lg font-bold text-slate-500 mb-2">
+            <div className="py-12 text-center">
+              <p className="text-base font-bold text-slate-500 mb-1.5">
                 No saved drawings yet!
               </p>
-              <p className="text-sm text-slate-400">
+              <p className="text-xs text-slate-400">
                 Start doodling on the canvas and your art will save automatically.
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {drawings.map((drawing) => {
                 const isActive = drawing.id === activeDrawingId
                 const isConfirming = confirmDeleteId === drawing.id
@@ -159,9 +159,9 @@ export function GalleryModal({
                       </div>
                     </button>
 
-                    <div className="p-3 flex items-center justify-between gap-2">
+                    <div className="p-2.5 flex items-center justify-between gap-1.5">
                       {isEditing ? (
-                        <div className="flex-1 flex items-center gap-1.5 min-w-0">
+                        <div className="flex-1 flex items-center gap-1 min-w-0">
                           <input
                             type="text"
                             aria-label="Drawing title"
@@ -177,24 +177,24 @@ export function GalleryModal({
                                 setEditingId(null)
                               }
                             }}
-                            className="min-w-0 flex-1 min-h-11 px-2.5 rounded-xl border-2 border-sky-400 bg-white text-sm font-bold text-slate-800"
+                            className="min-w-0 flex-1 min-h-9 px-2 rounded-lg border-2 border-sky-400 bg-white text-xs font-bold text-slate-800"
                           />
                           <button
                             type="button"
                             aria-label="Save title"
                             onClick={() => commitRename(drawing.id)}
-                            className="min-h-11 min-w-11 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white inline-flex items-center justify-center shrink-0 cursor-pointer"
+                            className="min-h-9 min-w-9 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white inline-flex items-center justify-center shrink-0 cursor-pointer"
                           >
-                            <Check className="w-5 h-5" aria-hidden="true" />
+                            <Check className="w-4 h-4" aria-hidden="true" />
                           </button>
                         </div>
                       ) : (
                         <>
                           <div className="min-w-0 flex-1">
-                            <p className="font-bold text-sm text-slate-800 truncate">
+                            <p className="font-bold text-xs text-slate-800 truncate">
                               {drawing.title}
                             </p>
-                            <p className="text-xs text-slate-500 mt-0.5">
+                            <p className="text-[11px] text-slate-500 mt-0.5">
                               {formatUpdatedAt(drawing.updatedAt)}
                             </p>
                           </div>
@@ -207,18 +207,18 @@ export function GalleryModal({
                                 setEditingId(drawing.id)
                                 setEditingTitle(drawing.title)
                               }}
-                              className="min-h-11 min-w-11 rounded-xl bg-white hover:bg-sky-50 text-slate-600 border border-slate-200 inline-flex items-center justify-center shadow-xs transition active:scale-95 cursor-pointer"
+                              className="min-h-9 min-w-9 rounded-lg bg-white hover:bg-sky-50 text-slate-600 border border-slate-200 inline-flex items-center justify-center shadow-xs transition active:scale-95 cursor-pointer"
                             >
-                              <Pencil className="w-4 h-4" aria-hidden="true" />
+                              <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
 
                             <button
                               type="button"
                               aria-label={`Delete ${drawing.title}`}
                               onClick={() => setConfirmDeleteId(drawing.id)}
-                              className="min-h-11 min-w-11 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 inline-flex items-center justify-center shadow-xs transition active:scale-95 cursor-pointer"
+                              className="min-h-9 min-w-9 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 inline-flex items-center justify-center shadow-xs transition active:scale-95 cursor-pointer"
                             >
-                              <Trash2 className="w-4 h-4" aria-hidden="true" />
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
                           </div>
                         </>
@@ -229,9 +229,9 @@ export function GalleryModal({
                       <div
                         role="alertdialog"
                         aria-label={`Confirm delete ${drawing.title}`}
-                        className="absolute inset-0 bg-white/95 backdrop-blur-xs p-4 flex flex-col items-center justify-center gap-3 text-center"
+                        className="absolute inset-0 bg-white/95 backdrop-blur-xs p-3 flex flex-col items-center justify-center gap-2 text-center"
                       >
-                        <p className="text-sm font-extrabold text-slate-800">
+                        <p className="text-xs font-extrabold text-slate-800">
                           Are you sure?
                         </p>
                         <div className="flex items-center gap-2">
@@ -241,14 +241,14 @@ export function GalleryModal({
                               setConfirmDeleteId(null)
                               onDeleteDrawing(drawing.id)
                             }}
-                            className="min-h-11 px-4 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm transition cursor-pointer"
+                            className="min-h-9 px-3 rounded-lg bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs transition cursor-pointer"
                           >
                             Yes
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="min-h-11 px-4 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-sm transition cursor-pointer"
+                            className="min-h-9 px-3 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs transition cursor-pointer"
                           >
                             Cancel
                           </button>
