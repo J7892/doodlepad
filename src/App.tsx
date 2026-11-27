@@ -7,11 +7,13 @@ import {
   Diamond,
   Eraser,
   FilePlus2,
+  Grid3x3,
   Heart,
   Highlighter,
   Images,
   MessageCircle,
   Octagon,
+  PaintBucket,
   Palette,
   PenTool,
   Plus,
@@ -21,6 +23,7 @@ import {
   Sparkles,
   Square,
   Star,
+  Sticker,
   Trash2,
   Triangle,
   Type,
@@ -30,6 +33,8 @@ import {
   DrawingCanvas,
   type DrawingCanvasHandle,
   type DrawingTool,
+  type PaperStyle,
+  type StampSizeId,
   type TextSizeId,
 } from './components/DrawingCanvas'
 import { GalleryModal } from './components/GalleryModal'
@@ -92,6 +97,18 @@ const TOOLS: {
     activeClasses: 'bg-violet-500 text-white border-violet-600 shadow-sm',
   },
   {
+    id: 'fill',
+    label: 'Fill',
+    icon: PaintBucket,
+    activeClasses: 'bg-cyan-500 text-white border-cyan-600 shadow-sm',
+  },
+  {
+    id: 'stamp',
+    label: 'Stickers',
+    icon: Sticker,
+    activeClasses: 'bg-pink-500 text-white border-pink-600 shadow-sm',
+  },
+  {
     id: 'shape',
     label: 'Shapes',
     icon: Shapes,
@@ -130,6 +147,31 @@ const TEXT_SIZES: { id: TextSizeId; label: string; short: string }[] = [
   { id: 'sm', label: 'Small text', short: 'S' },
   { id: 'md', label: 'Medium text', short: 'M' },
   { id: 'lg', label: 'Large text', short: 'L' },
+]
+
+const STAMPS: { emoji: string; label: string }[] = [
+  { emoji: '⭐', label: 'Star' },
+  { emoji: '🌟', label: 'Sparkle Star' },
+  { emoji: '😊', label: 'Smiley' },
+  { emoji: '😎', label: 'Cool Smiley' },
+  { emoji: '🐶', label: 'Puppy' },
+  { emoji: '🐱', label: 'Kitty' },
+  { emoji: '🦄', label: 'Unicorn' },
+  { emoji: '🐸', label: 'Frog' },
+  { emoji: '🚀', label: 'Rocket' },
+  { emoji: '🌈', label: 'Rainbow' },
+]
+
+const STAMP_SIZES: { id: StampSizeId; label: string; short: string }[] = [
+  { id: 'sm', label: 'Small sticker', short: 'S' },
+  { id: 'md', label: 'Medium sticker', short: 'M' },
+  { id: 'lg', label: 'Large sticker', short: 'L' },
+]
+
+const PAPER_STYLES: { id: PaperStyle; label: string }[] = [
+  { id: 'plain', label: 'Plain White' },
+  { id: 'lined', label: 'Lined Paper' },
+  { id: 'dots', label: 'Dot Grid' },
 ]
 
 const BRUSH_SIZES: BrushSizeOption[] = [
@@ -191,6 +233,7 @@ export function App() {
   const canvasHandleRef = useRef<DrawingCanvasHandle>(null)
   const colorPopoverRef = useRef<HTMLDivElement>(null)
   const shapesPopoverRef = useRef<HTMLDivElement>(null)
+  const paperPopoverRef = useRef<HTMLDivElement>(null)
   const clearDialogRef = useRef<HTMLDialogElement>(null)
   const autoSaveTimerRef = useRef<number | null>(null)
 
@@ -200,6 +243,9 @@ export function App() {
   const [shapeType, setShapeType] = useState<ShapeType>('square')
   const [shapeFillMode, setShapeFillMode] = useState<ShapeFillMode>('outline')
   const [textSize, setTextSize] = useState<TextSizeId>('md')
+  const [stampEmoji, setStampEmoji] = useState<string>(STAMPS[0].emoji)
+  const [stampSize, setStampSize] = useState<StampSizeId>('md')
+  const [paperStyle, setPaperStyle] = useState<PaperStyle>('plain')
   const [canUndo, setCanUndo] = useState<boolean>(false)
   const [canRedo, setCanRedo] = useState<boolean>(false)
 
@@ -442,6 +488,58 @@ export function App() {
             <Trash2 className="w-5 h-5 shrink-0" aria-hidden="true" />
             <span className="hidden md:inline">Clear</span>
           </button>
+
+          <button
+            type="button"
+            popoverTarget="paper-style-popover"
+            aria-label="Paper Background"
+            className={`min-h-11 min-w-11 px-3 rounded-2xl active:scale-95 font-bold text-sm inline-flex items-center justify-center gap-2 transition cursor-pointer ${
+              paperStyle !== 'plain'
+                ? 'bg-sky-100 text-sky-900 ring-2 ring-sky-400'
+                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+            }`}
+          >
+            <Grid3x3 className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <span className="hidden lg:inline">Paper</span>
+          </button>
+
+          <div
+            ref={paperPopoverRef}
+            id="paper-style-popover"
+            popover="auto"
+            aria-label="Paper background options"
+            className="rounded-3xl bg-white p-3 shadow-2xl border-2 border-slate-200 w-56"
+          >
+            <p className="text-xs font-extrabold text-slate-500 uppercase tracking-wide px-2 mb-2">
+              Paper Style
+            </p>
+            <div className="flex flex-col gap-1.5">
+              {PAPER_STYLES.map((style) => {
+                const isSelected = paperStyle === style.id
+                return (
+                  <button
+                    key={style.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      setPaperStyle(style.id)
+                      paperPopoverRef.current?.hidePopover()
+                    }}
+                    className={`min-h-11 px-3 rounded-2xl font-bold text-sm text-left flex items-center justify-between transition cursor-pointer ${
+                      isSelected
+                        ? 'bg-sky-500 text-white'
+                        : 'bg-slate-50 hover:bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    <span>{style.label}</span>
+                    {isSelected && (
+                      <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
         </div>
 
         {/* Center/Right: Saved indicator, Undo, Redo, Share */}
@@ -499,6 +597,9 @@ export function App() {
           shapeType={shapeType}
           shapeFillMode={shapeFillMode}
           textSize={textSize}
+          stampEmoji={stampEmoji}
+          stampSize={stampSize}
+          paperStyle={paperStyle}
           onHistoryChange={(nextUndo, nextRedo) => {
             setCanUndo(nextUndo)
             setCanRedo(nextRedo)
@@ -507,8 +608,10 @@ export function App() {
         />
       </main>
 
-      {/* Contextual Sub-Bar for Shapes or Text */}
-      {(activeTool === 'shape' || activeTool === 'text') && (
+      {/* Contextual Sub-Bar for Shapes, Text, or Stickers */}
+      {(activeTool === 'shape' ||
+        activeTool === 'text' ||
+        activeTool === 'stamp') && (
         <div
           aria-label={activeTool === 'shape' ? 'Shape options' : 'Text options'}
           className="shrink-0 bg-indigo-50/90 border-t border-indigo-200/80 px-3 sm:px-5 py-2"
@@ -665,6 +768,62 @@ export function App() {
                   Tap canvas to type!
                 </span>
               </div>
+            )}
+
+            {activeTool === 'stamp' && (
+              <>
+                <div
+                  role="group"
+                  aria-label="Stickers"
+                  className="flex items-center gap-1.5 flex-wrap justify-center"
+                >
+                  {STAMPS.map((stamp) => {
+                    const isSelected = stampEmoji === stamp.emoji
+                    return (
+                      <button
+                        key={stamp.emoji}
+                        type="button"
+                        aria-label={stamp.label}
+                        aria-pressed={isSelected}
+                        onClick={() => setStampEmoji(stamp.emoji)}
+                        className={`min-h-11 min-w-11 rounded-2xl border-2 text-2xl inline-flex items-center justify-center transition active:scale-95 cursor-pointer ${
+                          isSelected
+                            ? 'bg-pink-500 border-pink-600 shadow-sm scale-105'
+                            : 'bg-white hover:bg-pink-50 border-pink-200'
+                        }`}
+                      >
+                        <span aria-hidden="true">{stamp.emoji}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+
+                <div
+                  role="group"
+                  aria-label="Sticker size"
+                  className="flex items-center gap-1 bg-white p-1 rounded-2xl border border-pink-200"
+                >
+                  {STAMP_SIZES.map((sz) => {
+                    const isSelected = stampSize === sz.id
+                    return (
+                      <button
+                        key={sz.id}
+                        type="button"
+                        aria-label={sz.label}
+                        aria-pressed={isSelected}
+                        onClick={() => setStampSize(sz.id)}
+                        className={`min-h-11 min-w-11 px-3 rounded-xl font-extrabold text-sm transition cursor-pointer ${
+                          isSelected
+                            ? 'bg-pink-500 text-white shadow-xs'
+                            : 'text-slate-700 hover:bg-pink-50'
+                        }`}
+                      >
+                        {sz.short}
+                      </button>
+                    )
+                  })}
+                </div>
+              </>
             )}
           </div>
         </div>

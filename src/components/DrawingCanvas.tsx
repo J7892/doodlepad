@@ -11,6 +11,7 @@ import {
   type ShapeFillMode,
   type ShapeType,
 } from '../utils/drawShapes'
+import { floodFillCanvas } from '../utils/floodFill'
 
 export type DrawingTool =
   | 'pen'
@@ -18,15 +19,25 @@ export type DrawingTool =
   | 'highlighter'
   | 'chalk'
   | 'eraser'
+  | 'fill'
+  | 'stamp'
   | 'shape'
   | 'text'
 
 export type TextSizeId = 'sm' | 'md' | 'lg'
+export type StampSizeId = 'sm' | 'md' | 'lg'
+export type PaperStyle = 'plain' | 'lined' | 'dots'
 
 const TEXT_SIZE_PX: Record<TextSizeId, number> = {
   sm: 22,
   md: 34,
   lg: 50,
+}
+
+const STAMP_SIZE_PX: Record<StampSizeId, number> = {
+  sm: 44,
+  md: 72,
+  lg: 108,
 }
 
 export interface DrawingCanvasHandle {
@@ -57,6 +68,9 @@ interface DrawingCanvasProps {
   shapeType: ShapeType
   shapeFillMode: ShapeFillMode
   textSize: TextSizeId
+  stampEmoji: string
+  stampSize: StampSizeId
+  paperStyle: PaperStyle
   onHistoryChange?: (canUndo: boolean, canRedo: boolean) => void
   onCanvasChange?: () => void
 }
@@ -73,6 +87,9 @@ export function DrawingCanvas({
   shapeType,
   shapeFillMode,
   textSize,
+  stampEmoji,
+  stampSize,
+  paperStyle,
   onHistoryChange,
   onCanvasChange,
 }: DrawingCanvasProps) {
@@ -216,6 +233,37 @@ export function DrawingCanvas({
         exportCtx.fillStyle = '#ffffff'
         exportCtx.fillRect(0, 0, exportCanvas.width, exportCanvas.height)
         exportCtx.drawImage(canvas, 0, 0)
+
+        if (paperStyle !== 'plain') {
+          const dpr = window.devicePixelRatio || 1
+          exportCtx.save()
+          exportCtx.scale(dpr, dpr)
+          exportCtx.globalCompositeOperation = 'multiply'
+          const cssW = exportCanvas.width / dpr
+          const cssH = exportCanvas.height / dpr
+
+          if (paperStyle === 'lined') {
+            exportCtx.strokeStyle = 'rgba(147, 197, 253, 0.55)'
+            exportCtx.lineWidth = 1
+            for (let y = 36; y < cssH; y += 36) {
+              exportCtx.beginPath()
+              exportCtx.moveTo(0, y)
+              exportCtx.lineTo(cssW, y)
+              exportCtx.stroke()
+            }
+          } else if (paperStyle === 'dots') {
+            exportCtx.fillStyle = 'rgba(148, 163, 184, 0.55)'
+            for (let y = 14; y < cssH; y += 28) {
+              for (let x = 14; x < cssW; x += 28) {
+                exportCtx.beginPath()
+                exportCtx.arc(x, y, 1.5, 0, Math.PI * 2)
+                exportCtx.fill()
+              }
+            }
+          }
+          exportCtx.restore()
+        }
+
         exportCanvas.toBlob((blob) => resolve(blob), 'image/png')
       }),
     loadDataUrl: (dataUrl: string) =>
@@ -618,6 +666,36 @@ export function DrawingCanvas({
       return
     }
 
+    if (tool === 'fill') {
+      const dpr = window.devicePixelRatio || 1
+      const didFill = floodFillCanvas(
+        ctx,
+        canvas.width,
+        canvas.height,
+        point.x * dpr,
+        point.y * dpr,
+        color,
+      )
+      if (didFill) {
+        pushHistory()
+      }
+      return
+    }
+
+    if (tool === 'stamp') {
+      const px = STAMP_SIZE_PX[stampSize]
+      ctx.save()
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.globalAlpha = 1
+      ctx.font = `${px}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(stampEmoji, point.x, point.y)
+      ctx.restore()
+      pushHistory()
+      return
+    }
+
     e.currentTarget.setPointerCapture(e.pointerId)
     isDrawingRef.current = true
 
@@ -882,9 +960,33 @@ export function DrawingCanvas({
         onPointerCancel={handlePointerCancel}
         style={{ touchAction: 'none' }}
         className={`block w-full h-full touch-none ${
-          tool === 'text' ? 'cursor-text' : 'cursor-crosshair'
+          tool === 'text'
+            ? 'cursor-text'
+            : tool === 'fill' || tool === 'stamp'
+              ? 'cursor-pointer'
+              : 'cursor-crosshair'
         }`}
       />
+
+      {paperStyle !== 'plain' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 mix-blend-multiply"
+          style={
+            paperStyle === 'lined'
+              ? {
+                  backgroundImage:
+                    'repeating-linear-gradient(to bottom, transparent 0, transparent 35px, rgba(147, 197, 253, 0.55) 35px, rgba(147, 197, 253, 0.55) 36px)',
+                }
+              : {
+                  backgroundImage:
+                    'radial-gradient(circle, rgba(148, 163, 184, 0.55) 1.5px, transparent 1.5px)',
+                  backgroundSize: '28px 28px',
+                  backgroundPosition: '14px 14px',
+                }
+          }
+        />
+      )}
 
       {tool === 'text' && floatingText && (
         <div
