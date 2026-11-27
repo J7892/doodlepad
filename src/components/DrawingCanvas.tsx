@@ -106,6 +106,10 @@ export function DrawingCanvas({
   const penSmoothedVelocityRef = useRef<number>(0)
   const shapeStartRef = useRef<Point | null>(null)
   const shapeEndRef = useRef<Point | null>(null)
+  const lastPointerPosRef = useRef<Point | null>(null)
+  const isPointerInsideRef = useRef(false)
+  const activeDrawKeyRef = useRef<'shift' | 'd' | null>(null)
+  const [isKeyDrawing, setIsKeyDrawing] = useState(false)
   const cssSizeRef = useRef<{ width: number; height: number }>({
     width: 0,
     height: 0,
@@ -670,16 +674,13 @@ export function DrawingCanvas({
     }
   }
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.button !== 0 && e.pointerType === 'mouse') return
-    const canvas = canvasRef.current
-    const ctx = canvas?.getContext('2d')
-    if (!canvas || !ctx) return
-
-    const point = getLocalPoint(e)
-
+  const startStrokeAt = (
+    point: Point,
+    timeStamp: number,
+    canvas: HTMLCanvasElement,
+    ctx: CanvasRenderingContext2D,
+  ) => {
     if (tool === 'text') {
-      e.preventDefault()
       if (floatingText) {
         commitFloatingText(floatingText)
         return
@@ -725,7 +726,6 @@ export function DrawingCanvas({
       return
     }
 
-    e.currentTarget.setPointerCapture(e.pointerId)
     isDrawingRef.current = true
 
     if (tool === 'shape') {
@@ -740,9 +740,16 @@ export function DrawingCanvas({
     if (tool === 'pen') {
       const initialWidth = Math.max(1.5, thickness * 0.55)
       penWidthsRef.current = [initialWidth]
-      penLastTimeRef.current = e.timeStamp || performance.now()
+      penLastTimeRef.current = timeStamp
       penSmoothedVelocityRef.current = 0
-      strokeSmoothPath(ctx, pointsRef.current, color, initialWidth, 1, 'source-over')
+      strokeSmoothPath(
+        ctx,
+        pointsRef.current,
+        color,
+        initialWidth,
+        1,
+        'source-over',
+      )
       return
     }
 
@@ -753,14 +760,11 @@ export function DrawingCanvas({
     drawToolStroke(ctx, pointsRef.current)
   }
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isDrawingRef.current) return
-    const canvas = canvasRef.current
-    const ctx = canvas?.getContext('2d')
-    if (!canvas || !ctx) return
-
-    const point = getLocalPoint(e)
-
+  const moveStrokeTo = (
+    point: Point,
+    timeStamp: number,
+    ctx: CanvasRenderingContext2D,
+  ) => {
     if (tool === 'shape') {
       const start = shapeStartRef.current
       if (!start) return
@@ -790,13 +794,12 @@ export function DrawingCanvas({
     points.push(point)
 
     if (tool === 'pen') {
-      const now = e.timeStamp || performance.now()
-      const dt = Math.max(1, now - penLastTimeRef.current)
+      const dt = Math.max(1, timeStamp - penLastTimeRef.current)
       const instantVelocity = dist / dt
       const smoothedVelocity =
         penSmoothedVelocityRef.current * 0.7 + instantVelocity * 0.3
       penSmoothedVelocityRef.current = smoothedVelocity
-      penLastTimeRef.current = now
+      penLastTimeRef.current = timeStamp
 
       const minScale = 0.55
       const maxScale = 1.4
@@ -845,8 +848,8 @@ export function DrawingCanvas({
         strokeSmoothPath(
           ctx,
           points,
-          tool === 'eraser' ? '#ffffff' : color,
-          tool === 'eraser' ? Math.max(8, thickness * 1.4) : thickness,
+          '#ffffff',
+          Math.max(8, thickness * 1.4),
           1,
           'source-over',
         )
@@ -859,9 +862,8 @@ export function DrawingCanvas({
         ctx.save()
         ctx.globalCompositeOperation = 'source-over'
         ctx.globalAlpha = 1
-        ctx.strokeStyle = tool === 'eraser' ? '#ffffff' : color
-        ctx.lineWidth =
-          tool === 'eraser' ? Math.max(8, thickness * 1.4) : thickness
+        ctx.strokeStyle = '#ffffff'
+        ctx.lineWidth = Math.max(8, thickness * 1.4)
         ctx.lineCap = 'round'
         ctx.lineJoin = 'round'
         ctx.beginPath()
@@ -876,22 +878,15 @@ export function DrawingCanvas({
     drawToolStroke(ctx, points)
   }
 
-  const finishStroke = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const commitCurrentStroke = (ctx: CanvasRenderingContext2D | null) => {
     if (!isDrawingRef.current) return
     isDrawingRef.current = false
-
-    const canvas = canvasRef.current
-    const ctx = canvas?.getContext('2d')
 
     if (tool === 'shape') {
       const start = shapeStartRef.current
       const end = shapeEndRef.current
       shapeStartRef.current = null
       shapeEndRef.current = null
-
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId)
-      }
 
       if (ctx && start && end && Math.hypot(end.x - start.x, end.y - start.y) >= 3) {
         restoreSnapshot(ctx)
@@ -938,9 +933,8 @@ export function DrawingCanvas({
       ctx.save()
       ctx.globalCompositeOperation = 'source-over'
       ctx.globalAlpha = 1
-      ctx.strokeStyle = tool === 'eraser' ? '#ffffff' : color
-      ctx.lineWidth =
-        tool === 'eraser' ? Math.max(8, thickness * 1.4) : thickness
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = Math.max(8, thickness * 1.4)
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
       ctx.beginPath()
@@ -951,11 +945,130 @@ export function DrawingCanvas({
     }
 
     pointsRef.current = []
+    pushHistory()
+  }
+
+  const startStrokeRef = useRef(startStrokeAt)
+  const commitStrokeRef = useRef(commitCurrentStroke)
+  useEffect(() => {
+    startStrokeRef.current = startStrokeAt
+    commitStrokeRef.current = commitCurrentStroke
+  })
+
+  // Touchpad hover-to-draw: hold Shift or D while gliding cursor to draw
+  useEffect(() => {
+    const getDrawKey = (e: KeyboardEvent): 'shift' | 'd' | null => {
+      if (e.key === 'Shift') return 'shift'
+      if (e.key.toLowerCase() === 'd') return 'd'
+      return null
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+
+      const target = e.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return
+      }
+      if (document.querySelector('dialog[open]')) return
+
+      const keyType = getDrawKey(e)
+      if (!keyType) return
+
+      if (
+        activeDrawKeyRef.current !== null ||
+        isDrawingRef.current ||
+        !isPointerInsideRef.current ||
+        !lastPointerPosRef.current
+      ) {
+        return
+      }
+
+      const canvas = canvasRef.current
+      const ctx = canvas?.getContext('2d')
+      if (!canvas || !ctx) return
+
+      activeDrawKeyRef.current = keyType
+      setIsKeyDrawing(true)
+      startStrokeRef.current(
+        lastPointerPosRef.current,
+        e.timeStamp || performance.now(),
+        canvas,
+        ctx,
+      )
+    }
+
+    const finishKeyDraw = () => {
+      if (activeDrawKeyRef.current === null) return
+      activeDrawKeyRef.current = null
+      setIsKeyDrawing(false)
+      const ctx = canvasRef.current?.getContext('2d') ?? null
+      commitStrokeRef.current(ctx)
+    }
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      const keyType = getDrawKey(e)
+      if (keyType && activeDrawKeyRef.current === keyType) {
+        finishKeyDraw()
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('keyup', handleKeyUp)
+    window.addEventListener('blur', finishKeyDraw)
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('keyup', handleKeyUp)
+      window.removeEventListener('blur', finishKeyDraw)
+    }
+  }, [])
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return
+    const canvas = canvasRef.current
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx) return
+
+    const point = getLocalPoint(e)
+    lastPointerPosRef.current = point
+    isPointerInsideRef.current = true
+
+    if (tool === 'text') {
+      e.preventDefault()
+    }
+
+    if (tool !== 'text' && tool !== 'fill' && tool !== 'stamp') {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    }
+
+    startStrokeAt(point, e.timeStamp || performance.now(), canvas, ctx)
+  }
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const point = getLocalPoint(e)
+    lastPointerPosRef.current = point
+    isPointerInsideRef.current = true
+
+    if (!isDrawingRef.current) return
+    const ctx = canvasRef.current?.getContext('2d')
+    if (!ctx) return
+
+    moveStrokeTo(point, e.timeStamp || performance.now(), ctx)
+  }
+
+  const finishStroke = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isDrawingRef.current) return
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId)
     }
-
-    pushHistory()
+    const ctx = canvasRef.current?.getContext('2d') ?? null
+    commitCurrentStroke(ctx)
   }
 
   const handlePointerCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -987,6 +1100,9 @@ export function DrawingCanvas({
         onPointerMove={handlePointerMove}
         onPointerUp={finishStroke}
         onPointerCancel={handlePointerCancel}
+        onPointerLeave={() => {
+          isPointerInsideRef.current = false
+        }}
         style={{ touchAction: 'none' }}
         className={`block w-full h-full touch-none ${
           tool === 'text'
@@ -996,6 +1112,15 @@ export function DrawingCanvas({
               : 'cursor-crosshair'
         }`}
       />
+
+      {isKeyDrawing && (
+        <div
+          aria-live="polite"
+          className="pointer-events-none absolute top-3 left-3 px-3 py-1 rounded-full bg-sky-500/90 text-white text-xs font-bold shadow-sm"
+        >
+          Drawing (Shift / D)
+        </div>
+      )}
 
       {paperStyle !== 'plain' && (
         <div
