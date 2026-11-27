@@ -97,8 +97,9 @@ export function DrawingCanvas({
     null,
   )
 
-  const historyRef = useRef<ImageData[]>([])
+  const historyRef = useRef<string[]>([])
   const historyIndexRef = useRef<number>(-1)
+  const restoreSeqRef = useRef<number>(0)
   const onHistoryChangeRef = useRef(onHistoryChange)
   const onCanvasChangeRef = useRef(onCanvasChange)
 
@@ -118,12 +119,11 @@ export function DrawingCanvas({
 
   const pushHistory = (notifyChange = true) => {
     const canvas = canvasRef.current
-    const ctx = canvas?.getContext('2d')
-    if (!canvas || !ctx || canvas.width === 0 || canvas.height === 0) return
+    if (!canvas || canvas.width === 0 || canvas.height === 0) return
 
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    const snapshotUrl = canvas.toDataURL('image/png')
     const nextHistory = historyRef.current.slice(0, historyIndexRef.current + 1)
-    nextHistory.push(imageData)
+    nextHistory.push(snapshotUrl)
 
     if (nextHistory.length > MAX_HISTORY) {
       nextHistory.shift()
@@ -137,58 +137,41 @@ export function DrawingCanvas({
     }
   }
 
-  const restoreImageData = (imageData: ImageData) => {
-    const canvas = canvasRef.current
-    const ctx = canvas?.getContext('2d')
-    if (!canvas || !ctx) return
+  const restoreHistorySnapshot = (snapshotUrl: string) => {
+    const seq = ++restoreSeqRef.current
+    const img = new Image()
+    img.onload = () => {
+      if (seq !== restoreSeqRef.current) return
+      const canvas = canvasRef.current
+      const ctx = canvas?.getContext('2d')
+      if (!canvas || !ctx) return
 
-    const dpr = window.devicePixelRatio || 1
-    const { width: cssWidth, height: cssHeight } = cssSizeRef.current
+      const dpr = window.devicePixelRatio || 1
+      const targetCssW = cssSizeRef.current.width || canvas.width / dpr
+      const targetCssH = cssSizeRef.current.height || canvas.height / dpr
 
-    ctx.save()
-    ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-
-    if (
-      imageData.width === canvas.width &&
-      imageData.height === canvas.height
-    ) {
-      ctx.putImageData(imageData, 0, 0)
-    } else {
-      const offscreen = document.createElement('canvas')
-      offscreen.width = imageData.width
-      offscreen.height = imageData.height
-      const offCtx = offscreen.getContext('2d')
-      if (offCtx) {
-        offCtx.putImageData(imageData, 0, 0)
-        ctx.drawImage(offscreen, 0, 0)
-      }
+      ctx.save()
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, targetCssW, targetCssH)
+      ctx.drawImage(img, 0, 0, targetCssW, targetCssH)
+      ctx.restore()
     }
-
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.restore()
-
-    if (cssWidth === 0 || cssHeight === 0) {
-      cssSizeRef.current = {
-        width: canvas.width / dpr,
-        height: canvas.height / dpr,
-      }
-    }
+    img.src = snapshotUrl
   }
 
   useImperativeHandle(ref, () => ({
     undo: () => {
       if (historyIndexRef.current <= 0) return
       historyIndexRef.current -= 1
-      restoreImageData(historyRef.current[historyIndexRef.current])
+      restoreHistorySnapshot(historyRef.current[historyIndexRef.current])
       notifyHistory()
       onCanvasChangeRef.current?.()
     },
     redo: () => {
       if (historyIndexRef.current >= historyRef.current.length - 1) return
       historyIndexRef.current += 1
-      restoreImageData(historyRef.current[historyIndexRef.current])
+      restoreHistorySnapshot(historyRef.current[historyIndexRef.current])
       notifyHistory()
       onCanvasChangeRef.current?.()
     },
@@ -868,6 +851,23 @@ export function DrawingCanvas({
     pushHistory()
   }
 
+  const handlePointerCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isDrawingRef.current) return
+    isDrawingRef.current = false
+    pointsRef.current = []
+    shapeStartRef.current = null
+    shapeEndRef.current = null
+
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    }
+
+    const currentSnapshot = historyRef.current[historyIndexRef.current]
+    if (currentSnapshot) {
+      restoreHistorySnapshot(currentSnapshot)
+    }
+  }
+
   return (
     <div
       ref={containerRef}
@@ -879,7 +879,7 @@ export function DrawingCanvas({
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={finishStroke}
-        onPointerCancel={finishStroke}
+        onPointerCancel={handlePointerCancel}
         style={{ touchAction: 'none' }}
         className={`block w-full h-full touch-none ${
           tool === 'text' ? 'cursor-text' : 'cursor-crosshair'

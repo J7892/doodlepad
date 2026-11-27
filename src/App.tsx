@@ -245,6 +245,39 @@ export function App() {
     }
   }, [])
 
+  const persistCurrentDrawing = useCallback(async () => {
+    const exported = canvasHandleRef.current?.exportDrawing()
+    if (!exported) return
+
+    const currentId = activeDrawingIdRef.current
+    const existing = drawingsRef.current.find((d) => d.id === currentId)
+    const nextDrawing: SavedDrawing = {
+      id: currentId,
+      title:
+        existing?.title ?? `Doodle ${drawingsRef.current.length + 1}`,
+      updatedAt: Date.now(),
+      dataUrl: exported.dataUrl,
+      thumbnailUrl: exported.thumbnailUrl,
+    }
+
+    await saveDrawing(nextDrawing)
+    setDrawings((prev) => {
+      const filtered = prev.filter((d) => d.id !== nextDrawing.id)
+      return [nextDrawing, ...filtered].sort(
+        (a, b) => b.updatedAt - a.updatedAt,
+      )
+    })
+    setSaveState('saved')
+  }, [])
+
+  const flushAutoSave = useCallback(async () => {
+    if (autoSaveTimerRef.current !== null) {
+      window.clearTimeout(autoSaveTimerRef.current)
+      autoSaveTimerRef.current = null
+      await persistCurrentDrawing()
+    }
+  }, [persistCurrentDrawing])
+
   const scheduleAutoSave = useCallback(() => {
     if (autoSaveTimerRef.current !== null) {
       window.clearTimeout(autoSaveTimerRef.current)
@@ -252,51 +285,35 @@ export function App() {
     setSaveState('saving')
 
     autoSaveTimerRef.current = window.setTimeout(async () => {
-      const exported = canvasHandleRef.current?.exportDrawing()
-      if (!exported) return
-
-      const currentId = activeDrawingIdRef.current
-      const existing = drawingsRef.current.find((d) => d.id === currentId)
-      const nextDrawing: SavedDrawing = {
-        id: currentId,
-        title:
-          existing?.title ??
-          `Doodle ${drawingsRef.current.length + 1}`,
-        updatedAt: Date.now(),
-        dataUrl: exported.dataUrl,
-        thumbnailUrl: exported.thumbnailUrl,
-      }
-
-      await saveDrawing(nextDrawing)
-      setDrawings((prev) => {
-        const filtered = prev.filter((d) => d.id !== nextDrawing.id)
-        return [nextDrawing, ...filtered].sort(
-          (a, b) => b.updatedAt - a.updatedAt,
-        )
-      })
-      setSaveState('saved')
-    }, 1000)
-  }, [])
-
-  const handleNewDrawing = useCallback(() => {
-    if (autoSaveTimerRef.current !== null) {
-      window.clearTimeout(autoSaveTimerRef.current)
       autoSaveTimerRef.current = null
-    }
+      await persistCurrentDrawing()
+    }, 1000)
+  }, [persistCurrentDrawing])
+
+  const handleNewDrawing = useCallback(async () => {
+    await flushAutoSave()
     const newId = crypto.randomUUID()
     setActiveDrawingId(newId)
     setSaveState('idle')
     canvasHandleRef.current?.clearCanvas()
-  }, [])
+  }, [flushAutoSave])
 
-  const handleSelectDrawing = useCallback(async (drawing: SavedDrawing) => {
-    if (autoSaveTimerRef.current !== null) {
-      window.clearTimeout(autoSaveTimerRef.current)
-      autoSaveTimerRef.current = null
-    }
-    setActiveDrawingId(drawing.id)
-    await canvasHandleRef.current?.loadDataUrl(drawing.dataUrl)
-    setSaveState('saved')
+  const handleSelectDrawing = useCallback(
+    async (drawing: SavedDrawing) => {
+      await flushAutoSave()
+      setActiveDrawingId(drawing.id)
+      await canvasHandleRef.current?.loadDataUrl(drawing.dataUrl)
+      setSaveState('saved')
+    },
+    [flushAutoSave],
+  )
+
+  const handleRenameDrawing = useCallback(async (id: string, newTitle: string) => {
+    const target = drawingsRef.current.find((d) => d.id === id)
+    if (!target) return
+    const updated: SavedDrawing = { ...target, title: newTitle }
+    await saveDrawing(updated)
+    setDrawings((prev) => prev.map((d) => (d.id === id ? updated : d)))
   }, [])
 
   const handleDeleteDrawing = useCallback(async (id: string) => {
@@ -632,6 +649,7 @@ export function App() {
                       type="button"
                       aria-label={sz.label}
                       aria-pressed={isSelected}
+                      onPointerDown={(e) => e.preventDefault()}
                       onClick={() => setTextSize(sz.id)}
                       className={`min-h-11 min-w-11 px-3 rounded-2xl border-2 font-extrabold text-sm transition active:scale-95 cursor-pointer ${
                         isSelected
@@ -662,12 +680,12 @@ export function App() {
           paddingRight: 'max(0.75rem, env(safe-area-inset-right, 0px))',
         }}
       >
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center xl:justify-between gap-2.5 sm:gap-3">
+        <div className="max-w-7xl mx-auto flex flex-nowrap overflow-x-auto sm:overflow-visible sm:flex-wrap items-center justify-start sm:justify-center xl:justify-between gap-2.5 sm:gap-3">
           {/* Tools */}
           <div
             role="group"
             aria-label="Tools"
-            className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-center"
+            className="flex items-center gap-1.5 sm:gap-2 shrink-0"
           >
             {TOOLS.map((tool) => {
               const Icon = tool.icon
@@ -696,7 +714,7 @@ export function App() {
           <div
             role="group"
             aria-label="Brush thickness"
-            className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-2xl"
+            className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-2xl shrink-0"
           >
             <div className="flex items-center gap-1">
               {BRUSH_SIZES.map((size) => {
@@ -715,7 +733,11 @@ export function App() {
                     }`}
                   >
                     <span
-                      className={`${size.dotClass} rounded-full bg-slate-800 block`}
+                      className={`${size.dotClass} rounded-full border border-slate-300 block`}
+                      style={{
+                        backgroundColor:
+                          activeTool === 'eraser' ? '#94a3b8' : activeColor,
+                      }}
                       aria-hidden="true"
                     />
                   </button>
@@ -747,7 +769,7 @@ export function App() {
           <div
             role="group"
             aria-label="Colors"
-            className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-center"
+            className="flex items-center gap-1.5 sm:gap-2 shrink-0"
           >
             {MAIN_COLORS.map((color) => {
               const isSelected =
@@ -861,6 +883,7 @@ export function App() {
         onClose={() => setIsGalleryOpen(false)}
         onSelectDrawing={handleSelectDrawing}
         onNewDrawing={handleNewDrawing}
+        onRenameDrawing={handleRenameDrawing}
         onDeleteDrawing={handleDeleteDrawing}
       />
 

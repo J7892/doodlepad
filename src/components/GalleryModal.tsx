@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FilePlus2, Trash2, X } from 'lucide-react'
+import { Check, FilePlus2, Pencil, Trash2, X } from 'lucide-react'
 import type { SavedDrawing } from '../utils/storage'
 
 interface GalleryModalProps {
@@ -9,6 +9,7 @@ interface GalleryModalProps {
   onClose: () => void
   onSelectDrawing: (drawing: SavedDrawing) => void
   onNewDrawing: () => void
+  onRenameDrawing: (id: string, newTitle: string) => void
   onDeleteDrawing: (id: string) => void
 }
 
@@ -28,10 +29,13 @@ export function GalleryModal({
   onClose,
   onSelectDrawing,
   onNewDrawing,
+  onRenameDrawing,
   onDeleteDrawing,
 }: GalleryModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editingTitle, setEditingTitle] = useState<string>('')
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -46,7 +50,16 @@ export function GalleryModal({
 
   const handleClose = () => {
     setConfirmDeleteId(null)
+    setEditingId(null)
     onClose()
+  }
+
+  const commitRename = (id: string) => {
+    const trimmed = editingTitle.trim()
+    setEditingId(null)
+    if (trimmed) {
+      onRenameDrawing(id, trimmed)
+    }
   }
 
   return (
@@ -79,6 +92,7 @@ export function GalleryModal({
               type="button"
               onClick={() => {
                 setConfirmDeleteId(null)
+                setEditingId(null)
                 onNewDrawing()
                 onClose()
               }}
@@ -115,6 +129,7 @@ export function GalleryModal({
               {drawings.map((drawing) => {
                 const isActive = drawing.id === activeDrawingId
                 const isConfirming = confirmDeleteId === drawing.id
+                const isEditing = editingId === drawing.id
 
                 return (
                   <div
@@ -129,6 +144,7 @@ export function GalleryModal({
                       type="button"
                       onClick={() => {
                         setConfirmDeleteId(null)
+                        setEditingId(null)
                         onSelectDrawing(drawing)
                         onClose()
                       }}
@@ -141,24 +157,73 @@ export function GalleryModal({
                           className="w-full h-full object-contain"
                         />
                       </div>
-                      <div className="p-3 pr-14">
-                        <p className="font-bold text-sm text-slate-800 truncate">
-                          {drawing.title}
-                        </p>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          {formatUpdatedAt(drawing.updatedAt)}
-                        </p>
-                      </div>
                     </button>
 
-                    <button
-                      type="button"
-                      aria-label={`Delete ${drawing.title}`}
-                      onClick={() => setConfirmDeleteId(drawing.id)}
-                      className="absolute bottom-2 right-2 min-h-11 min-w-11 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 inline-flex items-center justify-center shadow-xs transition active:scale-95 cursor-pointer"
-                    >
-                      <Trash2 className="w-5 h-5" aria-hidden="true" />
-                    </button>
+                    <div className="p-3 flex items-center justify-between gap-2">
+                      {isEditing ? (
+                        <div className="flex-1 flex items-center gap-1.5 min-w-0">
+                          <input
+                            type="text"
+                            aria-label="Drawing title"
+                            autoFocus
+                            value={editingTitle}
+                            onChange={(e) => setEditingTitle(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault()
+                                commitRename(drawing.id)
+                              } else if (e.key === 'Escape') {
+                                e.preventDefault()
+                                setEditingId(null)
+                              }
+                            }}
+                            className="min-w-0 flex-1 min-h-11 px-2.5 rounded-xl border-2 border-sky-400 bg-white text-sm font-bold text-slate-800"
+                          />
+                          <button
+                            type="button"
+                            aria-label="Save title"
+                            onClick={() => commitRename(drawing.id)}
+                            className="min-h-11 min-w-11 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white inline-flex items-center justify-center shrink-0 cursor-pointer"
+                          >
+                            <Check className="w-5 h-5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="min-w-0 flex-1">
+                            <p className="font-bold text-sm text-slate-800 truncate">
+                              {drawing.title}
+                            </p>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              {formatUpdatedAt(drawing.updatedAt)}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              aria-label={`Rename ${drawing.title}`}
+                              onClick={() => {
+                                setEditingId(drawing.id)
+                                setEditingTitle(drawing.title)
+                              }}
+                              className="min-h-11 min-w-11 rounded-xl bg-white hover:bg-sky-50 text-slate-600 border border-slate-200 inline-flex items-center justify-center shadow-xs transition active:scale-95 cursor-pointer"
+                            >
+                              <Pencil className="w-4 h-4" aria-hidden="true" />
+                            </button>
+
+                            <button
+                              type="button"
+                              aria-label={`Delete ${drawing.title}`}
+                              onClick={() => setConfirmDeleteId(drawing.id)}
+                              className="min-h-11 min-w-11 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 inline-flex items-center justify-center shadow-xs transition active:scale-95 cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
 
                     {isConfirming && (
                       <div
