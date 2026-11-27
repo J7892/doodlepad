@@ -648,7 +648,7 @@ export function DrawingCanvas({
     pointsRef.current = [point]
 
     if (tool === 'pen') {
-      const initialWidth = Math.max(1.5, thickness * 1.1)
+      const initialWidth = Math.max(1.5, thickness * 0.55)
       penWidthsRef.current = [initialWidth]
       penLastTimeRef.current = e.timeStamp || performance.now()
       penSmoothedVelocityRef.current = 0
@@ -708,12 +708,12 @@ export function DrawingCanvas({
       penSmoothedVelocityRef.current = smoothedVelocity
       penLastTimeRef.current = now
 
-      const minScale = 0.4
-      const maxScale = 1.2
+      const minScale = 0.55
+      const maxScale = 1.4
       const velocityFactor = Math.min(1, smoothedVelocity / 2.2)
       const targetWidth = Math.max(
         1.5,
-        thickness * (maxScale - velocityFactor * (maxScale - minScale)),
+        thickness * (minScale + velocityFactor * (maxScale - minScale)),
       )
       const widths = penWidthsRef.current
       const prevWidth = widths[widths.length - 1] ?? thickness
