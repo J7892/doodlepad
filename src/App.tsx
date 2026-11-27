@@ -450,6 +450,11 @@ export function App() {
     setIsShareOpen(true)
   }
 
+  const getSharePngBlob = useCallback(
+    () => canvasHandleRef.current?.exportPngBlob() ?? Promise.resolve(null),
+    [],
+  )
+
   const preparePrintImage = useCallback(async () => {
     const exported = canvasHandleRef.current?.exportDrawing()
     const img = printImgRef.current
@@ -1645,9 +1650,7 @@ export function App() {
       <ShareModal
         isOpen={isShareOpen}
         previewUrl={sharePreviewUrl}
-        getPngBlob={() =>
-          canvasHandleRef.current?.exportPngBlob() ?? Promise.resolve(null)
-        }
+        getPngBlob={getSharePngBlob}
         onPrint={() => void handlePrint()}
         onClose={() => setIsShareOpen(false)}
       />
