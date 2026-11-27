@@ -426,6 +426,7 @@ export function DrawingCanvas({
     if (!container || !canvas) return
 
     const resizeCanvas = () => {
+      if (window.matchMedia?.('print').matches) return
       const rect = container.getBoundingClientRect()
       const cssWidth = Math.max(1, Math.floor(rect.width))
       const cssHeight = Math.max(1, Math.floor(rect.height))

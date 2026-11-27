@@ -265,6 +265,7 @@ export function App() {
   const mobileSizePopoverRef = useRef<HTMLDivElement>(null)
   const mobileColorPopoverRef = useRef<HTMLDivElement>(null)
   const clearDialogRef = useRef<HTMLDialogElement>(null)
+  const printImgRef = useRef<HTMLImageElement>(null)
   const autoSaveTimerRef = useRef<number | null>(null)
 
   const [activeTool, setActiveTool] = useState<DrawingTool>('pen')
@@ -449,6 +450,41 @@ export function App() {
     setIsShareOpen(true)
   }
 
+  const preparePrintImage = useCallback(async () => {
+    const exported = canvasHandleRef.current?.exportDrawing()
+    const img = printImgRef.current
+    if (!exported || !img) return
+    img.src = exported.previewUrl
+    await img.decode().catch(() => {})
+  }, [])
+
+  const handlePrint = useCallback(async () => {
+    await preparePrintImage()
+    window.print()
+  }, [preparePrintImage])
+
+  useEffect(() => {
+    const handleBeforePrint = () => {
+      const exported = canvasHandleRef.current?.exportDrawing()
+      if (exported && printImgRef.current) {
+        printImgRef.current.src = exported.previewUrl
+      }
+    }
+
+    const handleAfterPrint = () => {
+      if (printImgRef.current) {
+        printImgRef.current.removeAttribute('src')
+      }
+    }
+
+    window.addEventListener('beforeprint', handleBeforePrint)
+    window.addEventListener('afterprint', handleAfterPrint)
+    return () => {
+      window.removeEventListener('beforeprint', handleBeforePrint)
+      window.removeEventListener('afterprint', handleAfterPrint)
+    }
+  }, [])
+
   const handleConfirmClear = () => {
     hasUserInteractedRef.current = true
     setIsClearConfirmOpen(false)
@@ -474,7 +510,7 @@ export function App() {
     }
   }
 
-  // Keyboard shortcuts: Ctrl/Cmd+Z for Undo, Ctrl+Y or Ctrl/Cmd+Shift+Z for Redo
+  // Keyboard shortcuts: Ctrl/Cmd+Z Undo, Ctrl+Y or Ctrl/Cmd+Shift+Z Redo, Ctrl/Cmd+P Print
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
@@ -495,12 +531,15 @@ export function App() {
       } else if ((key === 'z' && e.shiftKey) || (key === 'y' && !e.shiftKey)) {
         e.preventDefault()
         canvasHandleRef.current?.redo()
+      } else if (key === 'p' && !e.shiftKey) {
+        e.preventDefault()
+        void handlePrint()
       }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [])
+  }, [handlePrint])
 
   const isMainColor = MAIN_COLORS.some(
     (c) => c.hex.toLowerCase() === activeColor.toLowerCase(),
@@ -523,7 +562,8 @@ export function App() {
   )
 
   return (
-    <div className="h-dvh w-screen overflow-hidden select-none flex flex-col bg-slate-100">
+    <>
+    <div className="h-dvh w-screen overflow-hidden select-none flex flex-col bg-slate-100 print:hidden">
       {/* Top Bar */}
       <header
         className="shrink-0 bg-white/95 border-b border-slate-200 px-2.5 sm:px-3.5 py-1.5 flex items-center justify-between gap-1.5"
@@ -1608,6 +1648,7 @@ export function App() {
         getPngBlob={() =>
           canvasHandleRef.current?.exportPngBlob() ?? Promise.resolve(null)
         }
+        onPrint={() => void handlePrint()}
         onClose={() => setIsShareOpen(false)}
       />
 
@@ -1653,6 +1694,18 @@ export function App() {
         </div>
       </dialog>
     </div>
+
+    <div
+      id="print-canvas-container"
+      className="hidden print:flex print:items-center print:justify-center print:w-full print:h-screen print:bg-white print:overflow-hidden"
+    >
+      <img
+        ref={printImgRef}
+        alt="Printed DoodlePad drawing"
+        className="max-w-full max-h-full w-auto h-auto object-contain"
+      />
+    </div>
+    </>
   )
 }
 

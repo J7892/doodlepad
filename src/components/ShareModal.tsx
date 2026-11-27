@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { CheckCircle2, Download, ExternalLink, X } from 'lucide-react'
+import { CheckCircle2, Download, ExternalLink, Printer, X } from 'lucide-react'
 
 interface ShareModalProps {
   isOpen: boolean
   previewUrl: string | null
   getPngBlob: () => Promise<Blob | null>
+  onPrint: () => void
   onClose: () => void
 }
 
@@ -20,6 +21,7 @@ export function ShareModal({
   isOpen,
   previewUrl,
   getPngBlob,
+  onPrint,
   onClose,
 }: ShareModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -184,6 +186,18 @@ export function ShareModal({
             >
               <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Download Picture</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                handleClose()
+                onPrint()
+              }}
+              className="min-h-10 w-full px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-[0.99] text-slate-800 font-bold text-xs inline-flex items-center justify-center gap-2 border border-slate-200 transition cursor-pointer"
+            >
+              <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Print Drawing</span>
             </button>
           </div>
         </div>

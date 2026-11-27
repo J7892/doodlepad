@@ -40,3 +40,18 @@ body {
   inset: auto 0 4.25rem 0;
   margin-inline: auto;
 }
+
+@page {
+  margin: 0.4in;
+}
+
+@media print {
+  html,
+  body,
+  #root {
+    height: auto !important;
+    width: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+}
