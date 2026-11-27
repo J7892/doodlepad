@@ -26,7 +26,7 @@ export type DrawingTool =
 
 export type TextSizeId = 'sm' | 'md' | 'lg'
 export type StampSizeId = 'sm' | 'md' | 'lg'
-export type PaperStyle = 'plain' | 'lined' | 'dots'
+export type PaperStyle = 'plain' | 'lined' | 'dots' | 'graph'
 
 const TEXT_SIZE_PX: Record<TextSizeId, number> = {
   sm: 22,
@@ -173,6 +173,21 @@ export function DrawingCanvas({
           targetCtx.arc(x, y, 1.5, 0, Math.PI * 2)
           targetCtx.fill()
         }
+      }
+    } else if (style === 'graph') {
+      targetCtx.strokeStyle = 'rgba(147, 197, 253, 0.5)'
+      targetCtx.lineWidth = 1
+      for (let x = 28; x < cssW; x += 28) {
+        targetCtx.beginPath()
+        targetCtx.moveTo(x, 0)
+        targetCtx.lineTo(x, cssH)
+        targetCtx.stroke()
+      }
+      for (let y = 28; y < cssH; y += 28) {
+        targetCtx.beginPath()
+        targetCtx.moveTo(0, y)
+        targetCtx.lineTo(cssW, y)
+        targetCtx.stroke()
       }
     }
 
@@ -1283,12 +1298,18 @@ export function DrawingCanvas({
                   backgroundImage:
                     'repeating-linear-gradient(to bottom, transparent 0, transparent 35px, rgba(147, 197, 253, 0.55) 35px, rgba(147, 197, 253, 0.55) 36px)',
                 }
-              : {
-                  backgroundImage:
-                    'radial-gradient(circle, rgba(148, 163, 184, 0.55) 1.5px, transparent 1.5px)',
-                  backgroundSize: '28px 28px',
-                  backgroundPosition: '14px 14px',
-                }
+              : paperStyle === 'graph'
+                ? {
+                    backgroundImage:
+                      'linear-gradient(to right, rgba(147, 197, 253, 0.5) 1px, transparent 1px), linear-gradient(to bottom, rgba(147, 197, 253, 0.5) 1px, transparent 1px)',
+                    backgroundSize: '28px 28px',
+                  }
+                : {
+                    backgroundImage:
+                      'radial-gradient(circle, rgba(148, 163, 184, 0.55) 1.5px, transparent 1.5px)',
+                    backgroundSize: '28px 28px',
+                    backgroundPosition: '14px 14px',
+                  }
           }
         />
       )}

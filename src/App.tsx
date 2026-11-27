@@ -198,6 +198,7 @@ const PAPER_STYLES: { id: PaperStyle; label: string }[] = [
   { id: 'plain', label: 'Plain White' },
   { id: 'lined', label: 'Lined Paper' },
   { id: 'dots', label: 'Dot Grid' },
+  { id: 'graph', label: 'Graph Paper' },
 ]
 
 const BRUSH_SIZES: BrushSizeOption[] = [
