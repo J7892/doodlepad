@@ -39,6 +39,50 @@ export function drawShape(
     return
   }
 
+  if (shape === 'arrow') {
+    const dx = endX - startX
+    const dy = endY - startY
+    const len = Math.hypot(dx, dy)
+    if (len < 2) return
+
+    const angle = Math.atan2(dy, dx)
+    const thickness = Math.min(len * 0.45, Math.max(24, len * 0.35))
+    const shaftHalf = thickness * 0.28
+    const headHalf = thickness * 0.72
+    const headLen = Math.min(len * 0.45, thickness * 1.1)
+    const shaftEnd = len - headLen
+
+    ctx.save()
+    ctx.translate(startX, startY)
+    ctx.rotate(angle)
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.globalAlpha = 1
+    ctx.strokeStyle = color
+    ctx.fillStyle = color
+    ctx.lineWidth = Math.max(2, lineWidth)
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+
+    ctx.beginPath()
+    ctx.moveTo(0, -shaftHalf)
+    ctx.lineTo(shaftEnd, -shaftHalf)
+    ctx.lineTo(shaftEnd, -headHalf)
+    ctx.lineTo(len, 0)
+    ctx.lineTo(shaftEnd, headHalf)
+    ctx.lineTo(shaftEnd, shaftHalf)
+    ctx.lineTo(0, shaftHalf)
+    ctx.closePath()
+
+    if (fillMode === 'filled') {
+      ctx.fill()
+    } else {
+      ctx.stroke()
+    }
+
+    ctx.restore()
+    return
+  }
+
   const x = Math.min(startX, endX)
   const y = Math.min(startY, endY)
   const w = Math.abs(endX - startX)
@@ -118,21 +162,6 @@ export function drawShape(
         if (i === 0) ctx.moveTo(px, py)
         else ctx.lineTo(px, py)
       }
-      ctx.closePath()
-      break
-    }
-
-    case 'arrow': {
-      const shaftTop = y + h * 0.28
-      const shaftBottom = y + h * 0.72
-      const headStart = x + w * 0.55
-      ctx.moveTo(x, shaftTop)
-      ctx.lineTo(headStart, shaftTop)
-      ctx.lineTo(headStart, y)
-      ctx.lineTo(x + w, cy)
-      ctx.lineTo(headStart, y + h)
-      ctx.lineTo(headStart, shaftBottom)
-      ctx.lineTo(x, shaftBottom)
       ctx.closePath()
       break
     }

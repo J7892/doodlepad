@@ -42,11 +42,27 @@ import { GalleryModal } from './components/GalleryModal'
 import { ShareModal } from './components/ShareModal'
 import type { ShapeFillMode, ShapeType } from './utils/drawShapes'
 import {
+  createDrawingId,
   deleteDrawing,
   getAllDrawings,
   saveDrawing,
   type SavedDrawing,
 } from './utils/storage'
+
+function getNextDrawingTitle(existingDrawings: SavedDrawing[]): string {
+  const usedNumbers = new Set<number>()
+  for (const drawing of existingDrawings) {
+    const match = /^Doodle (\d+)$/.exec(drawing.title.trim())
+    if (match) {
+      usedNumbers.add(Number(match[1]))
+    }
+  }
+  let n = 1
+  while (usedNumbers.has(n)) {
+    n++
+  }
+  return `Doodle ${n}`
+}
 
 interface BrushSizeOption {
   id: 'sm' | 'md' | 'lg' | 'xl'
@@ -269,7 +285,7 @@ export function App() {
 
   const [drawings, setDrawings] = useState<SavedDrawing[]>([])
   const [activeDrawingId, setActiveDrawingId] = useState<string>(() =>
-    crypto.randomUUID(),
+    createDrawingId(),
   )
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>(
     'idle',
@@ -281,24 +297,32 @@ export function App() {
 
   const activeDrawingIdRef = useRef(activeDrawingId)
   const drawingsRef = useRef(drawings)
+  const paperStyleRef = useRef(paperStyle)
+  const hasUserInteractedRef = useRef(false)
   useEffect(() => {
     activeDrawingIdRef.current = activeDrawingId
   }, [activeDrawingId])
   useEffect(() => {
     drawingsRef.current = drawings
   }, [drawings])
+  useEffect(() => {
+    paperStyleRef.current = paperStyle
+  }, [paperStyle])
 
-  // Load most recent drawing on initial mount
+  // Load most recent drawing on initial mount (unless user already interacted)
   useEffect(() => {
     let cancelled = false
     getAllDrawings().then(async (saved) => {
       if (cancelled) return
       setDrawings(saved)
-      if (saved.length > 0) {
+      if (saved.length > 0 && !hasUserInteractedRef.current) {
         const latest = saved[0]
         setActiveDrawingId(latest.id)
+        setPaperStyle(latest.paperStyle ?? 'plain')
         await canvasHandleRef.current?.loadDataUrl(latest.dataUrl)
-        setSaveState('saved')
+        if (!cancelled && !hasUserInteractedRef.current) {
+          setSaveState('saved')
+        }
       }
     })
     return () => {
@@ -317,11 +341,11 @@ export function App() {
     const existing = drawingsRef.current.find((d) => d.id === currentId)
     const nextDrawing: SavedDrawing = {
       id: currentId,
-      title:
-        existing?.title ?? `Doodle ${drawingsRef.current.length + 1}`,
+      title: existing?.title ?? getNextDrawingTitle(drawingsRef.current),
       updatedAt: Date.now(),
       dataUrl: exported.dataUrl,
       thumbnailUrl: exported.thumbnailUrl,
+      paperStyle: paperStyleRef.current,
     }
 
     await saveDrawing(nextDrawing)
@@ -343,6 +367,7 @@ export function App() {
   }, [persistCurrentDrawing])
 
   const scheduleAutoSave = useCallback(() => {
+    hasUserInteractedRef.current = true
     if (autoSaveTimerRef.current !== null) {
       window.clearTimeout(autoSaveTimerRef.current)
     }
@@ -354,18 +379,27 @@ export function App() {
     }, 1000)
   }, [persistCurrentDrawing])
 
-  const handleNewDrawing = useCallback(async () => {
+  const handleOpenGallery = useCallback(async () => {
     await flushAutoSave()
-    const newId = crypto.randomUUID()
+    setIsGalleryOpen(true)
+  }, [flushAutoSave])
+
+  const handleNewDrawing = useCallback(async () => {
+    hasUserInteractedRef.current = true
+    await flushAutoSave()
+    const newId = createDrawingId()
     setActiveDrawingId(newId)
+    setPaperStyle('plain')
     setSaveState('idle')
     canvasHandleRef.current?.clearCanvas()
   }, [flushAutoSave])
 
   const handleSelectDrawing = useCallback(
     async (drawing: SavedDrawing) => {
+      hasUserInteractedRef.current = true
       await flushAutoSave()
       setActiveDrawingId(drawing.id)
+      setPaperStyle(drawing.paperStyle ?? 'plain')
       await canvasHandleRef.current?.loadDataUrl(drawing.dataUrl)
       setSaveState('saved')
     },
@@ -376,11 +410,15 @@ export function App() {
     const target = drawingsRef.current.find((d) => d.id === id)
     if (!target) return
     const updated: SavedDrawing = { ...target, title: newTitle }
+    drawingsRef.current = drawingsRef.current.map((d) =>
+      d.id === id ? updated : d,
+    )
     await saveDrawing(updated)
     setDrawings((prev) => prev.map((d) => (d.id === id ? updated : d)))
   }, [])
 
   const handleDeleteDrawing = useCallback(async (id: string) => {
+    hasUserInteractedRef.current = true
     await deleteDrawing(id)
     setDrawings((prev) => prev.filter((d) => d.id !== id))
     if (activeDrawingIdRef.current === id) {
@@ -388,7 +426,8 @@ export function App() {
         window.clearTimeout(autoSaveTimerRef.current)
         autoSaveTimerRef.current = null
       }
-      setActiveDrawingId(crypto.randomUUID())
+      setActiveDrawingId(createDrawingId())
+      setPaperStyle('plain')
       setSaveState('idle')
       canvasHandleRef.current?.clearCanvas()
     }
@@ -406,11 +445,12 @@ export function App() {
 
   const handleOpenShare = () => {
     const exported = canvasHandleRef.current?.exportDrawing()
-    setSharePreviewUrl(exported?.dataUrl ?? null)
+    setSharePreviewUrl(exported?.previewUrl ?? exported?.dataUrl ?? null)
     setIsShareOpen(true)
   }
 
   const handleConfirmClear = () => {
+    hasUserInteractedRef.current = true
     setIsClearConfirmOpen(false)
     canvasHandleRef.current?.clearCanvas(true)
   }
@@ -506,7 +546,7 @@ export function App() {
 
           <button
             type="button"
-            onClick={() => setIsGalleryOpen(true)}
+            onClick={handleOpenGallery}
             aria-label="My Drawings"
             className="min-h-9 min-w-9 px-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 active:scale-95 text-amber-900 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
           >
@@ -568,7 +608,9 @@ export function App() {
                     aria-pressed={isSelected}
                     onClick={() => {
                       setPaperStyle(style.id)
+                      paperStyleRef.current = style.id
                       paperPopoverRef.current?.hidePopover()
+                      scheduleAutoSave()
                     }}
                     className={`min-h-9 px-2.5 rounded-xl font-bold text-xs text-left flex items-center justify-between transition cursor-pointer ${
                       isSelected
@@ -1267,6 +1309,7 @@ export function App() {
                   type="button"
                   aria-label={color.label}
                   aria-pressed={isSelected}
+                  onPointerDown={(e) => e.preventDefault()}
                   onClick={() => {
                     selectColor(color.hex)
                     mobileColorPopoverRef.current?.hidePopover()
@@ -1293,6 +1336,7 @@ export function App() {
                   type="button"
                   aria-label={color.label}
                   aria-pressed={isSelected}
+                  onPointerDown={(e) => e.preventDefault()}
                   onClick={() => {
                     selectColor(color.hex)
                     mobileColorPopoverRef.current?.hidePopover()
@@ -1449,6 +1493,7 @@ export function App() {
                   type="button"
                   aria-label={color.label}
                   aria-pressed={isSelected}
+                  onPointerDown={(e) => e.preventDefault()}
                   onClick={() => selectColor(color.hex)}
                   className={`min-h-8 min-w-8 sm:min-h-9 sm:min-w-9 rounded-full transition active:scale-95 cursor-pointer flex items-center justify-center ${
                     isSelected
@@ -1509,6 +1554,7 @@ export function App() {
                       type="button"
                       aria-label={color.label}
                       aria-pressed={isSelected}
+                      onPointerDown={(e) => e.preventDefault()}
                       onClick={() => {
                         selectColor(color.hex)
                         colorPopoverRef.current?.hidePopover()

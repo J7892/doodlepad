@@ -68,6 +68,14 @@ export function GalleryModal({
       aria-labelledby="gallery-title"
       onCancel={(e) => {
         e.preventDefault()
+        if (editingId !== null) {
+          setEditingId(null)
+          return
+        }
+        if (confirmDeleteId !== null) {
+          setConfirmDeleteId(null)
+          return
+        }
         handleClose()
       }}
       onClick={(e) => {
@@ -174,6 +182,7 @@ export function GalleryModal({
                                 commitRename(drawing.id)
                               } else if (e.key === 'Escape') {
                                 e.preventDefault()
+                                e.stopPropagation()
                                 setEditingId(null)
                               }
                             }}

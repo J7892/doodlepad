@@ -43,10 +43,20 @@ const STAMP_SIZE_PX: Record<StampSizeId, number> = {
 export interface DrawingCanvasHandle {
   undo: () => void
   redo: () => void
-  exportDrawing: () => { dataUrl: string; thumbnailUrl: string } | null
+  exportDrawing: () => {
+    dataUrl: string
+    previewUrl: string
+    thumbnailUrl: string
+  } | null
   exportPngBlob: () => Promise<Blob | null>
   loadDataUrl: (dataUrl: string) => Promise<void>
   clearCanvas: (preserveHistory?: boolean) => void
+}
+
+interface HistoryEntry {
+  url: string
+  cssWidth: number
+  cssHeight: number
 }
 
 interface Point {
@@ -102,6 +112,7 @@ export function DrawingCanvas({
   const textInputRef = useRef<HTMLInputElement>(null)
 
   const isDrawingRef = useRef(false)
+  const activePointerIdRef = useRef<number | null>(null)
   const pointsRef = useRef<Point[]>([])
   const penWidthsRef = useRef<number[]>([])
   const penLastTimeRef = useRef<number>(0)
@@ -121,7 +132,7 @@ export function DrawingCanvas({
     null,
   )
 
-  const historyRef = useRef<string[]>([])
+  const historyRef = useRef<HistoryEntry[]>([])
   const historyIndexRef = useRef<number>(-1)
   const restoreSeqRef = useRef<number>(0)
   const onHistoryChangeRef = useRef(onHistoryChange)
@@ -135,6 +146,39 @@ export function DrawingCanvas({
     onCanvasChangeRef.current = onCanvasChange
   }, [onCanvasChange])
 
+  const drawPaperOverlay = (
+    targetCtx: CanvasRenderingContext2D,
+    cssW: number,
+    cssH: number,
+    style: PaperStyle,
+  ) => {
+    if (style === 'plain') return
+    targetCtx.save()
+    targetCtx.globalCompositeOperation = 'multiply'
+
+    if (style === 'lined') {
+      targetCtx.strokeStyle = 'rgba(147, 197, 253, 0.55)'
+      targetCtx.lineWidth = 1
+      for (let y = 36; y < cssH; y += 36) {
+        targetCtx.beginPath()
+        targetCtx.moveTo(0, y)
+        targetCtx.lineTo(cssW, y)
+        targetCtx.stroke()
+      }
+    } else if (style === 'dots') {
+      targetCtx.fillStyle = 'rgba(148, 163, 184, 0.55)'
+      for (let y = 14; y < cssH; y += 28) {
+        for (let x = 14; x < cssW; x += 28) {
+          targetCtx.beginPath()
+          targetCtx.arc(x, y, 1.5, 0, Math.PI * 2)
+          targetCtx.fill()
+        }
+      }
+    }
+
+    targetCtx.restore()
+  }
+
   const notifyHistory = () => {
     const idx = historyIndexRef.current
     const len = historyRef.current.length
@@ -145,9 +189,15 @@ export function DrawingCanvas({
     const canvas = canvasRef.current
     if (!canvas || canvas.width === 0 || canvas.height === 0) return
 
+    const dpr = window.devicePixelRatio || 1
     const snapshotUrl = canvas.toDataURL('image/png')
+    const entry: HistoryEntry = {
+      url: snapshotUrl,
+      cssWidth: cssSizeRef.current.width || canvas.width / dpr,
+      cssHeight: cssSizeRef.current.height || canvas.height / dpr,
+    }
     const nextHistory = historyRef.current.slice(0, historyIndexRef.current + 1)
-    nextHistory.push(snapshotUrl)
+    nextHistory.push(entry)
 
     if (nextHistory.length > MAX_HISTORY) {
       nextHistory.shift()
@@ -161,7 +211,10 @@ export function DrawingCanvas({
     }
   }
 
-  const restoreHistorySnapshot = (snapshotUrl: string) => {
+  const restoreHistorySnapshot = (
+    entry: HistoryEntry,
+    notifyChangeAfterLoad = false,
+  ) => {
     const seq = ++restoreSeqRef.current
     const img = new Image()
     img.onload = () => {
@@ -178,33 +231,53 @@ export function DrawingCanvas({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.fillStyle = '#ffffff'
       ctx.fillRect(0, 0, targetCssW, targetCssH)
-      ctx.drawImage(img, 0, 0, targetCssW, targetCssH)
+      ctx.drawImage(img, 0, 0, entry.cssWidth, entry.cssHeight)
       ctx.restore()
       backingCanvasRef.current = null
+      if (notifyChangeAfterLoad) {
+        onCanvasChangeRef.current?.()
+      }
     }
-    img.src = snapshotUrl
+    img.src = entry.url
   }
 
   useImperativeHandle(ref, () => ({
     undo: () => {
       if (historyIndexRef.current <= 0) return
       historyIndexRef.current -= 1
-      restoreHistorySnapshot(historyRef.current[historyIndexRef.current])
+      restoreHistorySnapshot(historyRef.current[historyIndexRef.current], true)
       notifyHistory()
-      onCanvasChangeRef.current?.()
     },
     redo: () => {
       if (historyIndexRef.current >= historyRef.current.length - 1) return
       historyIndexRef.current += 1
-      restoreHistorySnapshot(historyRef.current[historyIndexRef.current])
+      restoreHistorySnapshot(historyRef.current[historyIndexRef.current], true)
       notifyHistory()
-      onCanvasChangeRef.current?.()
     },
     exportDrawing: () => {
       const canvas = canvasRef.current
       if (!canvas || canvas.width === 0 || canvas.height === 0) return null
 
       const dataUrl = canvas.toDataURL('image/png')
+      const dpr = window.devicePixelRatio || 1
+      const cssW = cssSizeRef.current.width || canvas.width / dpr
+      const cssH = cssSizeRef.current.height || canvas.height / dpr
+
+      let previewUrl = dataUrl
+      if (paperStyle !== 'plain') {
+        const previewCanvas = document.createElement('canvas')
+        previewCanvas.width = canvas.width
+        previewCanvas.height = canvas.height
+        const pCtx = previewCanvas.getContext('2d')
+        if (pCtx) {
+          pCtx.fillStyle = '#ffffff'
+          pCtx.fillRect(0, 0, previewCanvas.width, previewCanvas.height)
+          pCtx.drawImage(canvas, 0, 0)
+          pCtx.scale(dpr, dpr)
+          drawPaperOverlay(pCtx, cssW, cssH, paperStyle)
+          previewUrl = previewCanvas.toDataURL('image/png')
+        }
+      }
 
       const maxThumbWidth = 360
       const scale = Math.min(1, maxThumbWidth / canvas.width)
@@ -218,10 +291,16 @@ export function DrawingCanvas({
         thumbCtx.fillStyle = '#ffffff'
         thumbCtx.fillRect(0, 0, thumbW, thumbH)
         thumbCtx.drawImage(canvas, 0, 0, thumbW, thumbH)
+        if (paperStyle !== 'plain') {
+          thumbCtx.save()
+          thumbCtx.scale(thumbW / cssW, thumbH / cssH)
+          drawPaperOverlay(thumbCtx, cssW, cssH, paperStyle)
+          thumbCtx.restore()
+        }
       }
       const thumbnailUrl = thumbCanvas.toDataURL('image/webp', 0.82)
 
-      return { dataUrl, thumbnailUrl }
+      return { dataUrl, previewUrl, thumbnailUrl }
     },
     exportPngBlob: () =>
       new Promise((resolve) => {
@@ -246,29 +325,12 @@ export function DrawingCanvas({
           const dpr = window.devicePixelRatio || 1
           exportCtx.save()
           exportCtx.scale(dpr, dpr)
-          exportCtx.globalCompositeOperation = 'multiply'
-          const cssW = exportCanvas.width / dpr
-          const cssH = exportCanvas.height / dpr
-
-          if (paperStyle === 'lined') {
-            exportCtx.strokeStyle = 'rgba(147, 197, 253, 0.55)'
-            exportCtx.lineWidth = 1
-            for (let y = 36; y < cssH; y += 36) {
-              exportCtx.beginPath()
-              exportCtx.moveTo(0, y)
-              exportCtx.lineTo(cssW, y)
-              exportCtx.stroke()
-            }
-          } else if (paperStyle === 'dots') {
-            exportCtx.fillStyle = 'rgba(148, 163, 184, 0.55)'
-            for (let y = 14; y < cssH; y += 28) {
-              for (let x = 14; x < cssW; x += 28) {
-                exportCtx.beginPath()
-                exportCtx.arc(x, y, 1.5, 0, Math.PI * 2)
-                exportCtx.fill()
-              }
-            }
-          }
+          drawPaperOverlay(
+            exportCtx,
+            exportCanvas.width / dpr,
+            exportCanvas.height / dpr,
+            paperStyle,
+          )
           exportCtx.restore()
         }
 
@@ -276,8 +338,13 @@ export function DrawingCanvas({
       }),
     loadDataUrl: (dataUrl: string) =>
       new Promise((resolve) => {
+        const seq = ++restoreSeqRef.current
         const img = new Image()
         img.onload = () => {
+          if (seq !== restoreSeqRef.current) {
+            resolve()
+            return
+          }
           const canvas = canvasRef.current
           const ctx = canvas?.getContext('2d')
           if (!canvas || !ctx) {
@@ -315,6 +382,7 @@ export function DrawingCanvas({
         img.src = dataUrl
       }),
     clearCanvas: (preserveHistory = false) => {
+      restoreSeqRef.current += 1
       const canvas = canvasRef.current
       const ctx = canvas?.getContext('2d')
       if (!canvas || !ctx) return
@@ -763,6 +831,7 @@ export function DrawingCanvas({
       return
     }
 
+    restoreSeqRef.current += 1
     isDrawingRef.current = true
 
     if (tool === 'shape') {
@@ -918,6 +987,9 @@ export function DrawingCanvas({
   const commitCurrentStroke = (ctx: CanvasRenderingContext2D | null) => {
     if (!isDrawingRef.current) return
     isDrawingRef.current = false
+    activePointerIdRef.current = null
+    activeDrawKeyRef.current = null
+    setIsKeyDrawing(false)
 
     if (tool === 'shape') {
       const start = shapeStartRef.current
@@ -987,9 +1059,11 @@ export function DrawingCanvas({
 
   const startStrokeRef = useRef(startStrokeAt)
   const commitStrokeRef = useRef(commitCurrentStroke)
+  const toolRef = useRef(tool)
   useEffect(() => {
     startStrokeRef.current = startStrokeAt
     commitStrokeRef.current = commitCurrentStroke
+    toolRef.current = tool
   })
 
   // Touchpad hover-to-draw: hold Shift or D while gliding cursor to draw
@@ -1017,9 +1091,20 @@ export function DrawingCanvas({
       const keyType = getDrawKey(e)
       if (!keyType) return
 
+      // Only activate hover-to-draw for drag tools
+      const currentTool = toolRef.current
+      if (
+        currentTool === 'text' ||
+        currentTool === 'fill' ||
+        currentTool === 'stamp'
+      ) {
+        return
+      }
+
       if (
         activeDrawKeyRef.current !== null ||
         isDrawingRef.current ||
+        activePointerIdRef.current !== null ||
         !isPointerInsideRef.current ||
         !lastPointerPosRef.current
       ) {
@@ -1068,6 +1153,7 @@ export function DrawingCanvas({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return
+    if (isDrawingRef.current || activePointerIdRef.current !== null) return
     const canvas = canvasRef.current
     const ctx = canvas?.getContext('2d')
     if (!canvas || !ctx) return
@@ -1081,6 +1167,7 @@ export function DrawingCanvas({
     }
 
     if (tool !== 'text' && tool !== 'fill' && tool !== 'stamp') {
+      activePointerIdRef.current = e.pointerId
       e.currentTarget.setPointerCapture(e.pointerId)
     }
 
@@ -1089,10 +1176,21 @@ export function DrawingCanvas({
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const point = getLocalPoint(e)
-    lastPointerPosRef.current = point
-    isPointerInsideRef.current = true
+    if (
+      activePointerIdRef.current === null ||
+      e.pointerId === activePointerIdRef.current
+    ) {
+      lastPointerPosRef.current = point
+      isPointerInsideRef.current = true
+    }
 
     if (!isDrawingRef.current) return
+    if (
+      activePointerIdRef.current !== null &&
+      e.pointerId !== activePointerIdRef.current
+    ) {
+      return
+    }
     const ctx = canvasRef.current?.getContext('2d')
     if (!ctx) return
 
@@ -1101,6 +1199,12 @@ export function DrawingCanvas({
 
   const finishStroke = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isDrawingRef.current) return
+    if (
+      activePointerIdRef.current !== null &&
+      e.pointerId !== activePointerIdRef.current
+    ) {
+      return
+    }
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId)
     }
@@ -1110,7 +1214,16 @@ export function DrawingCanvas({
 
   const handlePointerCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isDrawingRef.current) return
+    if (
+      activePointerIdRef.current !== null &&
+      e.pointerId !== activePointerIdRef.current
+    ) {
+      return
+    }
     isDrawingRef.current = false
+    activePointerIdRef.current = null
+    activeDrawKeyRef.current = null
+    setIsKeyDrawing(false)
     pointsRef.current = []
     shapeStartRef.current = null
     shapeEndRef.current = null
