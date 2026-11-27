@@ -1,4 +1,5 @@
 export type ShapeType =
+  | 'line'
   | 'square'
   | 'circle'
   | 'triangle'
@@ -22,6 +23,22 @@ export function drawShape(
   lineWidth: number,
   fillMode: ShapeFillMode,
 ) {
+  if (shape === 'line') {
+    if (Math.hypot(endX - startX, endY - startY) < 2) return
+    ctx.save()
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.globalAlpha = 1
+    ctx.strokeStyle = color
+    ctx.lineWidth = Math.max(2, lineWidth)
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(startX, startY)
+    ctx.lineTo(endX, endY)
+    ctx.stroke()
+    ctx.restore()
+    return
+  }
+
   const x = Math.min(startX, endX)
   const y = Math.min(startY, endY)
   const w = Math.abs(endX - startX)

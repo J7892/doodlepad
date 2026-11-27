@@ -12,6 +12,7 @@ import {
   Highlighter,
   Images,
   MessageCircle,
+  Minus,
   Octagon,
   PaintBucket,
   Palette,
@@ -129,6 +130,7 @@ const TOOLS: {
 ]
 
 const QUICK_SHAPES: ShapeOption[] = [
+  { id: 'line', label: 'Line', icon: Minus },
   { id: 'square', label: 'Square', icon: Square },
   { id: 'circle', label: 'Circle', icon: Circle },
   { id: 'triangle', label: 'Triangle', icon: Triangle },
