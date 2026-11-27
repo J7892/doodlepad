@@ -71,6 +71,7 @@ interface DrawingCanvasProps {
   stampEmoji: string
   stampSize: StampSizeId
   paperStyle: PaperStyle
+  onTextSizeChange?: (size: TextSizeId) => void
   onHistoryChange?: (canUndo: boolean, canRedo: boolean) => void
   onCanvasChange?: () => void
 }
@@ -90,6 +91,7 @@ export function DrawingCanvas({
   stampEmoji,
   stampSize,
   paperStyle,
+  onTextSizeChange,
   onHistoryChange,
   onCanvasChange,
 }: DrawingCanvasProps) {
@@ -1144,50 +1146,78 @@ export function DrawingCanvas({
 
       {tool === 'text' && floatingText && (
         <div
-          className="absolute flex items-center gap-1.5"
+          className="absolute flex flex-col items-start gap-1.5"
           style={{
             left: `${floatingText.x}px`,
             top: `${floatingText.y}px`,
           }}
         >
-          <input
-            ref={textInputRef}
-            type="text"
-            aria-label="Enter text for drawing"
-            placeholder="Type here..."
-            value={floatingText.value}
-            onChange={(e) =>
-              setFloatingText((prev) =>
-                prev ? { ...prev, value: e.target.value } : null,
-              )
-            }
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                commitFloatingText()
-              } else if (e.key === 'Escape') {
-                e.preventDefault()
-                setFloatingText(null)
+          {onTextSizeChange && (
+            <div
+              role="group"
+              aria-label="Inline text size"
+              className="flex items-center gap-1 bg-white/95 backdrop-blur-xs p-1 rounded-xl border border-slate-200 shadow-md"
+            >
+              {(['sm', 'md', 'lg'] as const).map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  aria-label={`${sz === 'sm' ? 'Small' : sz === 'md' ? 'Medium' : 'Large'} text`}
+                  aria-pressed={textSize === sz}
+                  onPointerDown={(e) => e.preventDefault()}
+                  onClick={() => onTextSizeChange(sz)}
+                  className={`min-h-9 min-w-9 px-2.5 rounded-lg font-extrabold text-xs uppercase transition cursor-pointer ${
+                    textSize === sz
+                      ? 'bg-teal-500 text-white'
+                      : 'text-slate-700 hover:bg-teal-50'
+                  }`}
+                >
+                  {sz === 'sm' ? 'S' : sz === 'md' ? 'M' : 'L'}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="flex items-center gap-1.5">
+            <input
+              ref={textInputRef}
+              type="text"
+              aria-label="Enter text for drawing"
+              placeholder="Type here..."
+              value={floatingText.value}
+              onChange={(e) =>
+                setFloatingText((prev) =>
+                  prev ? { ...prev, value: e.target.value } : null,
+                )
               }
-            }}
-            onBlur={() => commitFloatingText()}
-            style={{
-              color,
-              fontSize: `${TEXT_SIZE_PX[textSize]}px`,
-              fontFamily: KID_FONT_FAMILY,
-              lineHeight: 1.15,
-            }}
-            className="min-w-44 max-w-[65vw] font-bold bg-white/85 backdrop-blur-xs border-2 border-sky-400 rounded-2xl px-3 py-1 shadow-md focus:outline-none"
-          />
-          <button
-            type="button"
-            aria-label="Place text on canvas"
-            onPointerDown={(e) => e.preventDefault()}
-            onClick={() => commitFloatingText()}
-            className="min-h-11 min-w-11 rounded-2xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white shadow-md inline-flex items-center justify-center cursor-pointer"
-          >
-            <Check className="w-6 h-6" aria-hidden="true" />
-          </button>
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  commitFloatingText()
+                } else if (e.key === 'Escape') {
+                  e.preventDefault()
+                  setFloatingText(null)
+                }
+              }}
+              onBlur={() => commitFloatingText()}
+              style={{
+                color,
+                fontSize: `${TEXT_SIZE_PX[textSize]}px`,
+                fontFamily: KID_FONT_FAMILY,
+                lineHeight: 1.15,
+              }}
+              className="min-w-44 max-w-[65vw] font-bold bg-white/85 backdrop-blur-xs border-2 border-sky-400 rounded-2xl px-3 py-1 shadow-md focus:outline-none"
+            />
+            <button
+              type="button"
+              aria-label="Place text on canvas"
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() => commitFloatingText()}
+              className="min-h-11 min-w-11 rounded-2xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white shadow-md inline-flex items-center justify-center cursor-pointer"
+            >
+              <Check className="w-6 h-6" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       )}
     </div>

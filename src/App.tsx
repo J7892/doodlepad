@@ -246,6 +246,7 @@ export function App() {
   const [stampEmoji, setStampEmoji] = useState<string>(STAMPS[0].emoji)
   const [stampSize, setStampSize] = useState<StampSizeId>('md')
   const [paperStyle, setPaperStyle] = useState<PaperStyle>('plain')
+  const [isSubBarOpen, setIsSubBarOpen] = useState<boolean>(false)
   const [canUndo, setCanUndo] = useState<boolean>(false)
   const [canRedo, setCanRedo] = useState<boolean>(false)
 
@@ -588,7 +589,12 @@ export function App() {
       </header>
 
       {/* Central White Drawing Area */}
-      <main className="relative flex-1 min-h-0 p-2 sm:p-4 flex">
+      <main
+        onPointerDownCapture={() => {
+          if (isSubBarOpen) setIsSubBarOpen(false)
+        }}
+        className="relative flex-1 min-h-0 p-2 sm:p-4 flex"
+      >
         <DrawingCanvas
           ref={canvasHandleRef}
           tool={activeTool}
@@ -600,6 +606,7 @@ export function App() {
           stampEmoji={stampEmoji}
           stampSize={stampSize}
           paperStyle={paperStyle}
+          onTextSizeChange={setTextSize}
           onHistoryChange={(nextUndo, nextRedo) => {
             setCanUndo(nextUndo)
             setCanRedo(nextRedo)
@@ -610,9 +617,10 @@ export function App() {
 
       {/* Bottom Dock + Floating Contextual Sub-Bar */}
       <div className="relative shrink-0">
-        {(activeTool === 'shape' ||
-          activeTool === 'text' ||
-          activeTool === 'stamp') && (
+        {isSubBarOpen &&
+          (activeTool === 'shape' ||
+            activeTool === 'text' ||
+            activeTool === 'stamp') && (
           <div
             aria-label={
               activeTool === 'shape'
@@ -640,7 +648,10 @@ export function App() {
                         type="button"
                         aria-label={shape.label}
                         aria-pressed={isSelected}
-                        onClick={() => setShapeType(shape.id)}
+                        onClick={() => {
+                          setShapeType(shape.id)
+                          setIsSubBarOpen(false)
+                        }}
                         className={`min-h-11 min-w-11 px-3 rounded-2xl border-2 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
                           isSelected
                             ? 'bg-indigo-500 text-white border-indigo-600 shadow-sm'
@@ -690,6 +701,7 @@ export function App() {
                             onClick={() => {
                               setShapeType(shape.id)
                               shapesPopoverRef.current?.hidePopover()
+                              setIsSubBarOpen(false)
                             }}
                             className={`min-h-14 px-2 py-2 rounded-2xl border-2 font-bold text-xs flex flex-col items-center justify-center gap-1 transition active:scale-95 cursor-pointer ${
                               isSelected
@@ -760,7 +772,10 @@ export function App() {
                       aria-label={sz.label}
                       aria-pressed={isSelected}
                       onPointerDown={(e) => e.preventDefault()}
-                      onClick={() => setTextSize(sz.id)}
+                      onClick={() => {
+                        setTextSize(sz.id)
+                        setIsSubBarOpen(false)
+                      }}
                       className={`min-h-11 min-w-11 px-3 rounded-2xl border-2 font-extrabold text-sm transition active:scale-95 cursor-pointer ${
                         isSelected
                           ? 'bg-teal-500 text-white border-teal-600 shadow-sm'
@@ -792,7 +807,10 @@ export function App() {
                         type="button"
                         aria-label={stamp.label}
                         aria-pressed={isSelected}
-                        onClick={() => setStampEmoji(stamp.emoji)}
+                        onClick={() => {
+                          setStampEmoji(stamp.emoji)
+                          setIsSubBarOpen(false)
+                        }}
                         className={`min-h-11 min-w-11 rounded-2xl border-2 text-2xl inline-flex items-center justify-center transition active:scale-95 cursor-pointer ${
                           isSelected
                             ? 'bg-pink-500 border-pink-600 shadow-sm scale-105'
@@ -856,20 +874,42 @@ export function App() {
             {TOOLS.map((tool) => {
               const Icon = tool.icon
               const isSelected = activeTool === tool.id
+              const hasSubBar =
+                tool.id === 'shape' ||
+                tool.id === 'text' ||
+                tool.id === 'stamp'
               return (
                 <button
                   key={tool.id}
                   type="button"
                   aria-label={tool.label}
                   aria-pressed={isSelected}
-                  onClick={() => setActiveTool(tool.id)}
+                  onClick={() => {
+                    if (hasSubBar) {
+                      if (activeTool === tool.id) {
+                        setIsSubBarOpen((prev) => !prev)
+                      } else {
+                        setActiveTool(tool.id)
+                        setIsSubBarOpen(true)
+                      }
+                    } else {
+                      setActiveTool(tool.id)
+                      setIsSubBarOpen(false)
+                    }
+                  }}
                   className={`min-h-11 min-w-11 px-3 rounded-2xl border-2 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
                     isSelected
                       ? tool.activeClasses
                       : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                   }`}
                 >
-                  <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  {tool.id === 'stamp' && isSelected ? (
+                    <span className="text-lg leading-none" aria-hidden="true">
+                      {stampEmoji}
+                    </span>
+                  ) : (
+                    <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  )}
                   <span className="hidden md:inline">{tool.label}</span>
                 </button>
               )
