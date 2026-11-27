@@ -572,7 +572,7 @@ export function App() {
     <div className="h-dvh w-screen overflow-hidden select-none flex flex-col bg-slate-100 print:hidden">
       {/* Top Bar */}
       <header
-        className="shrink-0 bg-white/95 border-b border-slate-200 px-2.5 sm:px-3.5 py-1.5 flex items-center justify-between gap-1.5"
+        className="phone-landscape-hide shrink-0 bg-white/95 border-b border-slate-200 px-2.5 sm:px-3.5 py-1.5 flex items-center justify-between gap-1.5"
         style={{
           paddingTop: 'max(0.375rem, env(safe-area-inset-top, 0px))',
           paddingLeft: 'max(0.625rem, env(safe-area-inset-left, 0px))',
@@ -725,7 +725,7 @@ export function App() {
         onPointerDownCapture={() => {
           if (isSubBarOpen) setIsSubBarOpen(false)
         }}
-        className="relative flex-1 min-h-0 p-1 sm:p-1.5 flex"
+        className="phone-landscape-main relative flex-1 min-h-0 p-1 sm:p-1.5 flex"
       >
         <DrawingCanvas
           ref={canvasHandleRef}
@@ -748,7 +748,7 @@ export function App() {
       </main>
 
       {/* Bottom Dock + Floating Contextual Sub-Bar */}
-      <div className="relative shrink-0">
+      <div className="phone-landscape-hide relative shrink-0">
         {isSubBarOpen &&
           (activeTool === 'shape' ||
             activeTool === 'text' ||

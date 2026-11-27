@@ -41,6 +41,21 @@ body {
   margin-inline: auto;
 }
 
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .phone-landscape-hide {
+    display: none !important;
+  }
+
+  .phone-landscape-main {
+    padding: 0 !important;
+  }
+
+  .phone-landscape-stage {
+    border-radius: 0 !important;
+    border-width: 0 !important;
+  }
+}
+
 @page {
   margin: 0.4in;
 }

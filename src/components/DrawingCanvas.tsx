@@ -5,7 +5,7 @@ import {
   useState,
   type Ref,
 } from 'react'
-import { Check } from 'lucide-react'
+import { Check, RotateCcw } from 'lucide-react'
 import {
   drawShape,
   type ShapeFillMode,
@@ -106,6 +106,7 @@ export function DrawingCanvas({
   onCanvasChange,
 }: DrawingCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const snapshotCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const backingCanvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -113,6 +114,10 @@ export function DrawingCanvas({
 
   const isDrawingRef = useRef(false)
   const activePointerIdRef = useRef<number | null>(null)
+  const hasDrawnRef = useRef(false)
+  const touchPointersRef = useRef<Map<number, Point>>(new Map())
+  const isPinchingRef = useRef(false)
+  const pinchPrevRef = useRef<{ dist: number; mid: Point } | null>(null)
   const pointsRef = useRef<Point[]>([])
   const penWidthsRef = useRef<number[]>([])
   const penLastTimeRef = useRef<number>(0)
@@ -128,6 +133,23 @@ export function DrawingCanvas({
     width: 0,
     height: 0,
   })
+  const [containerSize, setContainerSize] = useState<{
+    width: number
+    height: number
+  }>({ width: 0, height: 0 })
+  const [canvasCssSize, setCanvasCssSize] = useState<{
+    width: number
+    height: number
+  }>({ width: 0, height: 0 })
+  const [viewTransform, setViewTransform] = useState<{
+    userScale: number
+    panX: number
+    panY: number
+  }>({ userScale: 1, panX: 0, panY: 0 })
+  const viewTransformRef = useRef(viewTransform)
+  useEffect(() => {
+    viewTransformRef.current = viewTransform
+  }, [viewTransform])
 
   const [floatingText, setFloatingText] = useState<FloatingTextState | null>(
     null,
@@ -223,6 +245,7 @@ export function DrawingCanvas({
     historyIndexRef.current = nextHistory.length - 1
     notifyHistory()
     if (notifyChange) {
+      hasDrawnRef.current = true
       onCanvasChangeRef.current?.()
     }
   }
@@ -388,6 +411,7 @@ export function DrawingCanvas({
           ctx.drawImage(img, offsetX, offsetY, drawW, drawH)
           ctx.restore()
           backingCanvasRef.current = null
+          hasDrawnRef.current = true
 
           historyRef.current = []
           historyIndexRef.current = -1
@@ -421,6 +445,8 @@ export function DrawingCanvas({
       if (preserveHistory) {
         pushHistory(true)
       } else {
+        hasDrawnRef.current = false
+        setViewTransform({ userScale: 1, panX: 0, panY: 0 })
         historyRef.current = []
         historyIndexRef.current = -1
         pushHistory(false)
@@ -446,16 +472,35 @@ export function DrawingCanvas({
       const rect = container.getBoundingClientRect()
       const cssWidth = Math.max(1, Math.floor(rect.width))
       const cssHeight = Math.max(1, Math.floor(rect.height))
+      setContainerSize({ width: cssWidth, height: cssHeight })
+
+      const isCoarsePointer =
+        window.matchMedia?.('(pointer: coarse)').matches ?? false
+      const prevWidth = cssSizeRef.current.width
+      const prevHeight = cssSizeRef.current.height
+
+      // On touch devices with active artwork, lock the logical canvas dimensions
+      // across portrait/landscape rotations and contain-fit it so nothing clips.
+      if (
+        hasDrawnRef.current &&
+        isCoarsePointer &&
+        canvas.width > 0 &&
+        canvas.height > 0 &&
+        prevWidth > 0 &&
+        prevHeight > 0
+      ) {
+        setViewTransform({ userScale: 1, panX: 0, panY: 0 })
+        return
+      }
+
       const dpr = window.devicePixelRatio || 1
       const targetWidth = Math.round(cssWidth * dpr)
       const targetHeight = Math.round(cssHeight * dpr)
 
       if (canvas.width === targetWidth && canvas.height === targetHeight) {
+        setCanvasCssSize({ width: cssWidth, height: cssHeight })
         return
       }
-
-      const prevWidth = cssSizeRef.current.width
-      const prevHeight = cssSizeRef.current.height
 
       if (canvas.width > 0 && canvas.height > 0 && prevWidth > 0 && prevHeight > 0) {
         if (!backingCanvasRef.current) {
@@ -493,6 +538,7 @@ export function DrawingCanvas({
       canvas.width = targetWidth
       canvas.height = targetHeight
       cssSizeRef.current = { width: cssWidth, height: cssHeight }
+      setCanvasCssSize({ width: cssWidth, height: cssHeight })
 
       const ctx = canvas.getContext('2d')
       if (!ctx) return
@@ -525,12 +571,53 @@ export function DrawingCanvas({
     }
   }, [])
 
-  const getLocalPoint = (e: React.PointerEvent<HTMLCanvasElement>): Point => {
-    const canvas = canvasRef.current!
-    const rect = canvas.getBoundingClientRect()
+  const hasStageSize =
+    containerSize.width > 0 &&
+    containerSize.height > 0 &&
+    canvasCssSize.width > 0 &&
+    canvasCssSize.height > 0
+  const fitScale = hasStageSize
+    ? Math.min(
+        1,
+        containerSize.width / canvasCssSize.width,
+        containerSize.height / canvasCssSize.height,
+      )
+    : 1
+  const totalScale = fitScale * viewTransform.userScale
+  const baseOffsetX = hasStageSize
+    ? (containerSize.width - canvasCssSize.width * fitScale) / 2
+    : 0
+  const baseOffsetY = hasStageSize
+    ? (containerSize.height - canvasCssSize.height * fitScale) / 2
+    : 0
+  const stageTx = baseOffsetX + viewTransform.panX
+  const stageTy = baseOffsetY + viewTransform.panY
+
+  const getContainerPoint = (
+    e: React.PointerEvent<HTMLElement>,
+  ): Point => {
+    const container = containerRef.current!
+    const rect = container.getBoundingClientRect()
     return {
       x: e.clientX - rect.left,
       y: e.clientY - rect.top,
+    }
+  }
+
+  const getLocalPoint = (e: React.PointerEvent<HTMLCanvasElement>): Point => {
+    const canvas = canvasRef.current!
+    const rect = canvas.getBoundingClientRect()
+    const scaleX =
+      rect.width > 0 && cssSizeRef.current.width > 0
+        ? cssSizeRef.current.width / rect.width
+        : 1
+    const scaleY =
+      rect.height > 0 && cssSizeRef.current.height > 0
+        ? cssSizeRef.current.height / rect.height
+        : 1
+    return {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
     }
   }
 
@@ -548,13 +635,13 @@ export function DrawingCanvas({
     }
 
     const fontPx = TEXT_SIZE_PX[textSize]
-    const canvasRect = canvas.getBoundingClientRect()
     const inputEl = textInputRef.current
     let drawX = target.x
     let drawY = target.y
     let useMiddleBaseline = false
 
-    if (inputEl) {
+    if (inputEl && stageRef.current) {
+      const stageRect = stageRef.current.getBoundingClientRect()
       const inputRect = inputEl.getBoundingClientRect()
       const computed = window.getComputedStyle(inputEl)
       const borderLeft = parseFloat(computed.borderLeftWidth) || 0
@@ -563,17 +650,19 @@ export function DrawingCanvas({
       const paddingTop = parseFloat(computed.paddingTop) || 0
       const borderBottom = parseFloat(computed.borderBottomWidth) || 0
       const paddingBottom = parseFloat(computed.paddingBottom) || 0
+      const currentScale = totalScale || 1
 
       drawX =
-        inputRect.left -
-        canvasRect.left +
+        (inputRect.left - stageRect.left) / currentScale +
         borderLeft +
         paddingLeft -
         inputEl.scrollLeft
       const contentTop =
-        inputRect.top - canvasRect.top + borderTop + paddingTop
+        (inputRect.top - stageRect.top) / currentScale + borderTop + paddingTop
       const contentBottom =
-        inputRect.bottom - canvasRect.top - borderBottom - paddingBottom
+        (inputRect.bottom - stageRect.top) / currentScale -
+        borderBottom -
+        paddingBottom
       drawY = (contentTop + contentBottom) / 2
       useMiddleBaseline = true
     }
@@ -1188,8 +1277,92 @@ export function DrawingCanvas({
     }
   }, [])
 
+  const updatePinchTransform = (pA: Point, pB: Point) => {
+    const prev = pinchPrevRef.current
+    const nextDist = Math.max(1, Math.hypot(pB.x - pA.x, pB.y - pA.y))
+    const nextMid = { x: (pA.x + pB.x) / 2, y: (pA.y + pB.y) / 2 }
+
+    if (!prev || !hasStageSize) {
+      pinchPrevRef.current = { dist: nextDist, mid: nextMid }
+      return
+    }
+
+    const current = viewTransformRef.current
+    const prevTotalScale = fitScale * current.userScale
+    const prevTx = baseOffsetX + current.panX
+    const prevTy = baseOffsetY + current.panY
+
+    const worldMidX = (prev.mid.x - prevTx) / prevTotalScale
+    const worldMidY = (prev.mid.y - prevTy) / prevTotalScale
+
+    const ratio = nextDist / Math.max(1, prev.dist)
+    const nextUserScale = Math.min(5, Math.max(1, current.userScale * ratio))
+    const nextTotalScale = fitScale * nextUserScale
+
+    let nextTx = nextMid.x - worldMidX * nextTotalScale
+    let nextTy = nextMid.y - worldMidY * nextTotalScale
+
+    if (nextUserScale <= 1.01) {
+      setViewTransform({ userScale: 1, panX: 0, panY: 0 })
+    } else {
+      const scaledW = canvasCssSize.width * nextTotalScale
+      const scaledH = canvasCssSize.height * nextTotalScale
+      const minTx =
+        Math.min(0, containerSize.width - scaledW) - containerSize.width * 0.2
+      const maxTx =
+        Math.max(0, containerSize.width - scaledW) + containerSize.width * 0.2
+      const minTy =
+        Math.min(0, containerSize.height - scaledH) - containerSize.height * 0.2
+      const maxTy =
+        Math.max(0, containerSize.height - scaledH) + containerSize.height * 0.2
+
+      nextTx = Math.min(maxTx, Math.max(minTx, nextTx))
+      nextTy = Math.min(maxTy, Math.max(minTy, nextTy))
+
+      setViewTransform({
+        userScale: nextUserScale,
+        panX: nextTx - baseOffsetX,
+        panY: nextTy - baseOffsetY,
+      })
+    }
+
+    pinchPrevRef.current = { dist: nextDist, mid: nextMid }
+  }
+
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return
+
+    if (e.pointerType === 'touch') {
+      touchPointersRef.current.set(e.pointerId, getContainerPoint(e))
+
+      if (touchPointersRef.current.size >= 2) {
+        // Cancel any in-progress 1-finger stroke and switch to 2-finger zoom/pan
+        if (isDrawingRef.current) {
+          isDrawingRef.current = false
+          activePointerIdRef.current = null
+          pointsRef.current = []
+          shapeStartRef.current = null
+          shapeEndRef.current = null
+          const currentSnapshot = historyRef.current[historyIndexRef.current]
+          if (currentSnapshot) {
+            restoreHistorySnapshot(currentSnapshot)
+          }
+        }
+        isPinchingRef.current = true
+        e.currentTarget.setPointerCapture(e.pointerId)
+        const [pA, pB] = Array.from(touchPointersRef.current.values())
+        pinchPrevRef.current = {
+          dist: Math.max(1, Math.hypot(pB.x - pA.x, pB.y - pA.y)),
+          mid: { x: (pA.x + pB.x) / 2, y: (pA.y + pB.y) / 2 },
+        }
+        return
+      }
+
+      if (isPinchingRef.current) {
+        return
+      }
+    }
+
     if (isDrawingRef.current || activePointerIdRef.current !== null) return
     const canvas = canvasRef.current
     const ctx = canvas?.getContext('2d')
@@ -1212,6 +1385,22 @@ export function DrawingCanvas({
   }
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (
+      e.pointerType === 'touch' &&
+      touchPointersRef.current.has(e.pointerId)
+    ) {
+      touchPointersRef.current.set(e.pointerId, getContainerPoint(e))
+      if (isPinchingRef.current) {
+        if (touchPointersRef.current.size >= 2) {
+          const [pA, pB] = Array.from(touchPointersRef.current.values())
+          updatePinchTransform(pA, pB)
+        }
+        return
+      }
+    }
+
+    if (isPinchingRef.current) return
+
     const point = getLocalPoint(e)
     if (
       activePointerIdRef.current === null ||
@@ -1235,6 +1424,20 @@ export function DrawingCanvas({
   }
 
   const finishStroke = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'touch') {
+      touchPointersRef.current.delete(e.pointerId)
+      if (isPinchingRef.current) {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId)
+        }
+        if (touchPointersRef.current.size === 0) {
+          isPinchingRef.current = false
+          pinchPrevRef.current = null
+        }
+        return
+      }
+    }
+
     if (!isDrawingRef.current) return
     if (
       activePointerIdRef.current !== null &&
@@ -1250,6 +1453,20 @@ export function DrawingCanvas({
   }
 
   const handlePointerCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'touch') {
+      touchPointersRef.current.delete(e.pointerId)
+      if (isPinchingRef.current) {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId)
+        }
+        if (touchPointersRef.current.size === 0) {
+          isPinchingRef.current = false
+          pinchPrevRef.current = null
+        }
+        return
+      }
+    }
+
     if (!isDrawingRef.current) return
     if (
       activePointerIdRef.current !== null &&
@@ -1275,30 +1492,153 @@ export function DrawingCanvas({
     }
   }
 
+  const isZoomedOrPanned =
+    viewTransform.userScale > 1.02 ||
+    Math.abs(viewTransform.panX) > 4 ||
+    Math.abs(viewTransform.panY) > 4
+
   return (
     <div
       ref={containerRef}
-      className="relative flex-1 w-full h-full bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden"
+      className="phone-landscape-stage relative flex-1 w-full h-full bg-slate-200/70 rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden"
     >
-      <canvas
-        ref={canvasRef}
-        aria-label="Drawing canvas"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={finishStroke}
-        onPointerCancel={handlePointerCancel}
-        onPointerLeave={() => {
-          isPointerInsideRef.current = false
-        }}
-        style={{ touchAction: 'none' }}
-        className={`block w-full h-full touch-none ${
-          tool === 'text'
-            ? 'cursor-text'
-            : tool === 'fill' || tool === 'stamp'
-              ? 'cursor-pointer'
-              : 'cursor-crosshair'
-        }`}
-      />
+      <div
+        ref={stageRef}
+        className="relative bg-white shadow-xs"
+        style={
+          hasStageSize
+            ? {
+                width: `${canvasCssSize.width}px`,
+                height: `${canvasCssSize.height}px`,
+                transformOrigin: '0 0',
+                transform: `translate(${stageTx}px, ${stageTy}px) scale(${totalScale})`,
+              }
+            : { width: '100%', height: '100%' }
+        }
+      >
+        <canvas
+          ref={canvasRef}
+          aria-label="Drawing canvas"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={finishStroke}
+          onPointerCancel={handlePointerCancel}
+          onPointerLeave={() => {
+            isPointerInsideRef.current = false
+          }}
+          style={{ touchAction: 'none' }}
+          className={`block w-full h-full touch-none ${
+            tool === 'text'
+              ? 'cursor-text'
+              : tool === 'fill' || tool === 'stamp'
+                ? 'cursor-pointer'
+                : 'cursor-crosshair'
+          }`}
+        />
+
+        {paperStyle !== 'plain' && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 mix-blend-multiply"
+            style={
+              paperStyle === 'lined'
+                ? {
+                    backgroundImage:
+                      'repeating-linear-gradient(to bottom, transparent 0, transparent 35px, rgba(147, 197, 253, 0.55) 35px, rgba(147, 197, 253, 0.55) 36px)',
+                  }
+                : paperStyle === 'graph'
+                  ? {
+                      backgroundImage:
+                        'linear-gradient(to right, rgba(147, 197, 253, 0.5) 1px, transparent 1px), linear-gradient(to bottom, rgba(147, 197, 253, 0.5) 1px, transparent 1px)',
+                      backgroundSize: '28px 28px',
+                    }
+                  : {
+                      backgroundImage:
+                        'radial-gradient(circle, rgba(148, 163, 184, 0.55) 1.5px, transparent 1.5px)',
+                      backgroundSize: '28px 28px',
+                      backgroundPosition: '14px 14px',
+                    }
+            }
+          />
+        )}
+
+        {tool === 'text' && floatingText && (
+          <div
+            className="absolute flex items-center gap-1.5"
+            style={{
+              left: `${floatingText.x}px`,
+              top: `${floatingText.y}px`,
+            }}
+          >
+            {onTextSizeChange && (
+              <div
+                role="group"
+                aria-label="Inline text size"
+                className={`absolute left-0 flex items-center gap-1 bg-white/95 backdrop-blur-xs p-0.5 rounded-xl border border-slate-200 shadow-md ${
+                  floatingText.y < 48 ? 'top-full mt-1.5' : 'bottom-full mb-1.5'
+                }`}
+              >
+                {(['sm', 'md', 'lg'] as const).map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    aria-label={`${sz === 'sm' ? 'Small' : sz === 'md' ? 'Medium' : 'Large'} text`}
+                    aria-pressed={textSize === sz}
+                    onPointerDown={(e) => e.preventDefault()}
+                    onClick={() => onTextSizeChange(sz)}
+                    className={`min-h-8 min-w-8 px-2 rounded-lg font-extrabold text-xs uppercase transition cursor-pointer ${
+                      textSize === sz
+                        ? 'bg-teal-500 text-white'
+                        : 'text-slate-700 hover:bg-teal-50'
+                    }`}
+                  >
+                    {sz === 'sm' ? 'S' : sz === 'md' ? 'M' : 'L'}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <input
+              ref={textInputRef}
+              type="text"
+              aria-label="Enter text for drawing"
+              placeholder="Type here..."
+              value={floatingText.value}
+              onChange={(e) =>
+                setFloatingText((prev) =>
+                  prev ? { ...prev, value: e.target.value } : null,
+                )
+              }
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  commitFloatingText()
+                } else if (e.key === 'Escape') {
+                  e.preventDefault()
+                  setFloatingText(null)
+                }
+              }}
+              onBlur={() => commitFloatingText()}
+              style={{
+                color,
+                fontSize: `${TEXT_SIZE_PX[textSize]}px`,
+                fontFamily: KID_FONT_FAMILY,
+                lineHeight: 1.15,
+              }}
+              className="min-w-40 max-w-[65vw] font-bold bg-white/85 backdrop-blur-xs border-2 border-sky-400 rounded-xl px-2 py-0.5 shadow-md focus:outline-none"
+            />
+            <button
+              type="button"
+              aria-label="Place text on canvas"
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() => commitFloatingText()}
+              className="min-h-9 min-w-9 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white shadow-md inline-flex items-center justify-center cursor-pointer"
+            >
+              <Check className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
 
       {isKeyDrawing && (
         <div
@@ -1309,107 +1649,16 @@ export function DrawingCanvas({
         </div>
       )}
 
-      {paperStyle !== 'plain' && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 mix-blend-multiply"
-          style={
-            paperStyle === 'lined'
-              ? {
-                  backgroundImage:
-                    'repeating-linear-gradient(to bottom, transparent 0, transparent 35px, rgba(147, 197, 253, 0.55) 35px, rgba(147, 197, 253, 0.55) 36px)',
-                }
-              : paperStyle === 'graph'
-                ? {
-                    backgroundImage:
-                      'linear-gradient(to right, rgba(147, 197, 253, 0.5) 1px, transparent 1px), linear-gradient(to bottom, rgba(147, 197, 253, 0.5) 1px, transparent 1px)',
-                    backgroundSize: '28px 28px',
-                  }
-                : {
-                    backgroundImage:
-                      'radial-gradient(circle, rgba(148, 163, 184, 0.55) 1.5px, transparent 1.5px)',
-                    backgroundSize: '28px 28px',
-                    backgroundPosition: '14px 14px',
-                  }
-          }
-        />
-      )}
-
-      {tool === 'text' && floatingText && (
-        <div
-          className="absolute flex items-center gap-1.5"
-          style={{
-            left: `${floatingText.x}px`,
-            top: `${floatingText.y}px`,
-          }}
+      {isZoomedOrPanned && (
+        <button
+          type="button"
+          onClick={() => setViewTransform({ userScale: 1, panX: 0, panY: 0 })}
+          aria-label="Reset zoom"
+          className="absolute top-2.5 right-2.5 min-h-8 px-2.5 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white text-xs font-bold shadow-md inline-flex items-center gap-1 cursor-pointer"
         >
-          {onTextSizeChange && (
-            <div
-              role="group"
-              aria-label="Inline text size"
-              className={`absolute left-0 flex items-center gap-1 bg-white/95 backdrop-blur-xs p-0.5 rounded-xl border border-slate-200 shadow-md ${
-                floatingText.y < 48 ? 'top-full mt-1.5' : 'bottom-full mb-1.5'
-              }`}
-            >
-              {(['sm', 'md', 'lg'] as const).map((sz) => (
-                <button
-                  key={sz}
-                  type="button"
-                  aria-label={`${sz === 'sm' ? 'Small' : sz === 'md' ? 'Medium' : 'Large'} text`}
-                  aria-pressed={textSize === sz}
-                  onPointerDown={(e) => e.preventDefault()}
-                  onClick={() => onTextSizeChange(sz)}
-                  className={`min-h-8 min-w-8 px-2 rounded-lg font-extrabold text-xs uppercase transition cursor-pointer ${
-                    textSize === sz
-                      ? 'bg-teal-500 text-white'
-                      : 'text-slate-700 hover:bg-teal-50'
-                  }`}
-                >
-                  {sz === 'sm' ? 'S' : sz === 'md' ? 'M' : 'L'}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <input
-            ref={textInputRef}
-            type="text"
-            aria-label="Enter text for drawing"
-            placeholder="Type here..."
-            value={floatingText.value}
-            onChange={(e) =>
-              setFloatingText((prev) =>
-                prev ? { ...prev, value: e.target.value } : null,
-              )
-            }
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                commitFloatingText()
-              } else if (e.key === 'Escape') {
-                e.preventDefault()
-                setFloatingText(null)
-              }
-            }}
-            onBlur={() => commitFloatingText()}
-            style={{
-              color,
-              fontSize: `${TEXT_SIZE_PX[textSize]}px`,
-              fontFamily: KID_FONT_FAMILY,
-              lineHeight: 1.15,
-            }}
-            className="min-w-40 max-w-[65vw] font-bold bg-white/85 backdrop-blur-xs border-2 border-sky-400 rounded-xl px-2 py-0.5 shadow-md focus:outline-none"
-          />
-          <button
-            type="button"
-            aria-label="Place text on canvas"
-            onPointerDown={(e) => e.preventDefault()}
-            onClick={() => commitFloatingText()}
-            className="min-h-9 min-w-9 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white shadow-md inline-flex items-center justify-center cursor-pointer"
-          >
-            <Check className="w-5 h-5" aria-hidden="true" />
-          </button>
-        </div>
+          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>1×</span>
+        </button>
       )}
     </div>
   )
