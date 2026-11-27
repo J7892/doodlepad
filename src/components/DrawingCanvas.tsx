@@ -141,6 +141,7 @@ export function DrawingCanvas({
     width: number
     height: number
   }>({ width: 0, height: 0 })
+  const [isCoarseDevice, setIsCoarseDevice] = useState<boolean>(false)
   const [viewTransform, setViewTransform] = useState<{
     userScale: number
     panX: number
@@ -476,6 +477,7 @@ export function DrawingCanvas({
 
       const isCoarsePointer =
         window.matchMedia?.('(pointer: coarse)').matches ?? false
+      setIsCoarseDevice(isCoarsePointer)
       const prevWidth = cssSizeRef.current.width
       const prevHeight = cssSizeRef.current.height
 
@@ -577,18 +579,22 @@ export function DrawingCanvas({
     canvasCssSize.width > 0 &&
     canvasCssSize.height > 0
   const fitScale = hasStageSize
-    ? Math.min(
-        1,
-        containerSize.width / canvasCssSize.width,
-        containerSize.height / canvasCssSize.height,
-      )
+    ? isCoarseDevice
+      ? containerSize.width / canvasCssSize.width
+      : Math.min(
+          1,
+          containerSize.width / canvasCssSize.width,
+          containerSize.height / canvasCssSize.height,
+        )
     : 1
   const totalScale = fitScale * viewTransform.userScale
+  const fittedW = hasStageSize ? canvasCssSize.width * fitScale : 0
+  const fittedH = hasStageSize ? canvasCssSize.height * fitScale : 0
   const baseOffsetX = hasStageSize
-    ? (containerSize.width - canvasCssSize.width * fitScale) / 2
+    ? Math.max(0, (containerSize.width - fittedW) / 2)
     : 0
   const baseOffsetY = hasStageSize
-    ? (containerSize.height - canvasCssSize.height * fitScale) / 2
+    ? Math.max(0, (containerSize.height - fittedH) / 2)
     : 0
   const stageTx = baseOffsetX + viewTransform.panX
   const stageTy = baseOffsetY + viewTransform.panY
@@ -1302,25 +1308,33 @@ export function DrawingCanvas({
     let nextTx = nextMid.x - worldMidX * nextTotalScale
     let nextTy = nextMid.y - worldMidY * nextTotalScale
 
-    if (nextUserScale <= 1.01) {
+    const scaledW = canvasCssSize.width * nextTotalScale
+    const scaledH = canvasCssSize.height * nextTotalScale
+    const canPanX = scaledW > containerSize.width + 1
+    const canPanY = scaledH > containerSize.height + 1
+
+    if (nextUserScale <= 1.01 && !canPanX && !canPanY) {
       setViewTransform({ userScale: 1, panX: 0, panY: 0 })
     } else {
-      const scaledW = canvasCssSize.width * nextTotalScale
-      const scaledH = canvasCssSize.height * nextTotalScale
-      const minTx =
-        Math.min(0, containerSize.width - scaledW) - containerSize.width * 0.2
-      const maxTx =
-        Math.max(0, containerSize.width - scaledW) + containerSize.width * 0.2
-      const minTy =
-        Math.min(0, containerSize.height - scaledH) - containerSize.height * 0.2
-      const maxTy =
-        Math.max(0, containerSize.height - scaledH) + containerSize.height * 0.2
+      const clampedScale = nextUserScale <= 1.01 ? 1 : nextUserScale
+      const effectiveTotalScale = fitScale * clampedScale
+      const effW = canvasCssSize.width * effectiveTotalScale
+      const effH = canvasCssSize.height * effectiveTotalScale
 
-      nextTx = Math.min(maxTx, Math.max(minTx, nextTx))
-      nextTy = Math.min(maxTy, Math.max(minTy, nextTy))
+      if (effW <= containerSize.width) {
+        nextTx = (containerSize.width - effW) / 2
+      } else {
+        nextTx = Math.min(0, Math.max(containerSize.width - effW, nextTx))
+      }
+
+      if (effH <= containerSize.height) {
+        nextTy = (containerSize.height - effH) / 2
+      } else {
+        nextTy = Math.min(0, Math.max(containerSize.height - effH, nextTy))
+      }
 
       setViewTransform({
-        userScale: nextUserScale,
+        userScale: clampedScale,
         panX: nextTx - baseOffsetX,
         panY: nextTy - baseOffsetY,
       })
@@ -1492,15 +1506,12 @@ export function DrawingCanvas({
     }
   }
 
-  const isZoomedOrPanned =
-    viewTransform.userScale > 1.02 ||
-    Math.abs(viewTransform.panX) > 4 ||
-    Math.abs(viewTransform.panY) > 4
+  const isZoomedOrPanned = viewTransform.userScale > 1.02
 
   return (
     <div
       ref={containerRef}
-      className="phone-landscape-stage relative flex-1 w-full h-full bg-slate-200/70 rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden"
+      className="phone-landscape-stage relative flex-1 w-full h-full bg-slate-200/70 rounded-none border-x-0 border-y sm:rounded-2xl shadow-sm sm:border border-slate-200/90 overflow-hidden"
     >
       <div
         ref={stageRef}

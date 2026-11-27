@@ -725,7 +725,7 @@ export function App() {
         onPointerDownCapture={() => {
           if (isSubBarOpen) setIsSubBarOpen(false)
         }}
-        className="phone-landscape-main relative flex-1 min-h-0 p-1 sm:p-1.5 flex"
+        className="phone-landscape-main relative flex-1 min-h-0 p-0 sm:p-1.5 flex"
       >
         <DrawingCanvas
           ref={canvasHandleRef}
