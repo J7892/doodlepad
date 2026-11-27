@@ -675,6 +675,19 @@ export function App() {
           </div>
         </div>
 
+        {/* Center hint on wide screens */}
+        <p className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100/90 border border-slate-200 text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+          <span>Hold</span>
+          <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-300 text-[10px] font-bold text-slate-700">
+            Shift
+          </kbd>
+          <span>or</span>
+          <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-300 text-[10px] font-bold text-slate-700">
+            D
+          </kbd>
+          <span>to draw on touchpads</span>
+        </p>
+
         {/* Center/Right: Saved indicator, Undo, Redo, Share */}
         <div className="flex items-center gap-1.5">
           {saveState === 'saved' && (
