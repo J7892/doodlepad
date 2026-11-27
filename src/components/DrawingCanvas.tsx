@@ -1201,8 +1201,14 @@ export function DrawingCanvas({
   // Touchpad hover-to-draw: hold Shift or D while gliding cursor to draw
   useEffect(() => {
     const getDrawKey = (e: KeyboardEvent): 'shift' | 'd' | null => {
-      if (e.key === 'Shift') return 'shift'
-      if (e.key.toLowerCase() === 'd') return 'd'
+      if (
+        e.key === 'Shift' ||
+        e.code === 'ShiftLeft' ||
+        e.code === 'ShiftRight'
+      ) {
+        return 'shift'
+      }
+      if (e.code === 'KeyD' || e.key.toLowerCase() === 'd') return 'd'
       return null
     }
 
@@ -1272,14 +1278,26 @@ export function DrawingCanvas({
       }
     }
 
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        finishKeyDraw()
+        if (isDrawingRef.current) {
+          const ctx = canvasRef.current?.getContext('2d') ?? null
+          commitStrokeRef.current(ctx)
+        }
+      }
+    }
+
     window.addEventListener('keydown', handleKeyDown)
     window.addEventListener('keyup', handleKeyUp)
     window.addEventListener('blur', finishKeyDraw)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('keyup', handleKeyUp)
       window.removeEventListener('blur', finishKeyDraw)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
   }, [])
 
@@ -1434,6 +1452,20 @@ export function DrawingCanvas({
     const ctx = canvasRef.current?.getContext('2d')
     if (!ctx) return
 
+    // Guard against missed keyup or missed pointerup events leaving drawing stuck
+    if (activeDrawKeyRef.current === 'shift' && !e.shiftKey) {
+      commitCurrentStroke(ctx)
+      return
+    }
+    if (
+      e.pointerType === 'mouse' &&
+      activeDrawKeyRef.current === null &&
+      (e.buttons & 1) === 0
+    ) {
+      commitCurrentStroke(ctx)
+      return
+    }
+
     moveStrokeTo(point, e.timeStamp || performance.now(), ctx)
   }
 
@@ -1534,6 +1566,7 @@ export function DrawingCanvas({
           onPointerMove={handlePointerMove}
           onPointerUp={finishStroke}
           onPointerCancel={handlePointerCancel}
+          onLostPointerCapture={finishStroke}
           onPointerLeave={() => {
             isPointerInsideRef.current = false
           }}
