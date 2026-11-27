@@ -453,23 +453,55 @@ export function DrawingCanvas({
     const target = stateToCommit ?? floatingText
     if (!target) return
 
-    const trimmed = target.value.trim()
-    setFloatingText(null)
-
-    if (!trimmed) return
-
     const canvas = canvasRef.current
     const ctx = canvas?.getContext('2d')
-    if (!canvas || !ctx) return
+    const trimmed = target.value.trim()
+
+    if (!trimmed || !canvas || !ctx) {
+      setFloatingText(null)
+      return
+    }
 
     const fontPx = TEXT_SIZE_PX[textSize]
+    const canvasRect = canvas.getBoundingClientRect()
+    const inputEl = textInputRef.current
+    let drawX = target.x
+    let drawY = target.y
+    let useMiddleBaseline = false
+
+    if (inputEl) {
+      const inputRect = inputEl.getBoundingClientRect()
+      const computed = window.getComputedStyle(inputEl)
+      const borderLeft = parseFloat(computed.borderLeftWidth) || 0
+      const paddingLeft = parseFloat(computed.paddingLeft) || 0
+      const borderTop = parseFloat(computed.borderTopWidth) || 0
+      const paddingTop = parseFloat(computed.paddingTop) || 0
+      const borderBottom = parseFloat(computed.borderBottomWidth) || 0
+      const paddingBottom = parseFloat(computed.paddingBottom) || 0
+
+      drawX =
+        inputRect.left -
+        canvasRect.left +
+        borderLeft +
+        paddingLeft -
+        inputEl.scrollLeft
+      const contentTop =
+        inputRect.top - canvasRect.top + borderTop + paddingTop
+      const contentBottom =
+        inputRect.bottom - canvasRect.top - borderBottom - paddingBottom
+      drawY = (contentTop + contentBottom) / 2
+      useMiddleBaseline = true
+    }
+
+    setFloatingText(null)
+
     ctx.save()
     ctx.globalCompositeOperation = 'source-over'
     ctx.globalAlpha = 1
     ctx.fillStyle = color
     ctx.font = `700 ${fontPx}px ${KID_FONT_FAMILY}`
-    ctx.textBaseline = 'top'
-    ctx.fillText(trimmed, target.x, target.y)
+    ctx.textBaseline = useMiddleBaseline ? 'middle' : 'top'
+    ctx.fillText(trimmed, drawX, drawY)
     ctx.restore()
 
     pushHistory()
@@ -689,10 +721,13 @@ export function DrawingCanvas({
       }
       const { width, height } = cssSizeRef.current
       const fontPx = TEXT_SIZE_PX[textSize]
-      const clampedX = Math.max(8, Math.min(point.x, Math.max(8, width - 220)))
+      const clampedX = Math.max(
+        4,
+        Math.min(point.x - 10, Math.max(4, width - 220)),
+      )
       const clampedY = Math.max(
-        8,
-        Math.min(point.y, Math.max(8, height - fontPx - 20)),
+        4,
+        Math.min(point.y - fontPx / 2 - 4, Math.max(4, height - fontPx - 20)),
       )
       setFloatingText({ x: clampedX, y: clampedY, value: '' })
       return
@@ -1146,7 +1181,7 @@ export function DrawingCanvas({
 
       {tool === 'text' && floatingText && (
         <div
-          className="absolute flex flex-col items-start gap-1.5"
+          className="absolute flex items-center gap-1.5"
           style={{
             left: `${floatingText.x}px`,
             top: `${floatingText.y}px`,
@@ -1156,7 +1191,9 @@ export function DrawingCanvas({
             <div
               role="group"
               aria-label="Inline text size"
-              className="flex items-center gap-1 bg-white/95 backdrop-blur-xs p-1 rounded-xl border border-slate-200 shadow-md"
+              className={`absolute left-0 flex items-center gap-1 bg-white/95 backdrop-blur-xs p-0.5 rounded-xl border border-slate-200 shadow-md ${
+                floatingText.y < 48 ? 'top-full mt-1.5' : 'bottom-full mb-1.5'
+              }`}
             >
               {(['sm', 'md', 'lg'] as const).map((sz) => (
                 <button
@@ -1166,7 +1203,7 @@ export function DrawingCanvas({
                   aria-pressed={textSize === sz}
                   onPointerDown={(e) => e.preventDefault()}
                   onClick={() => onTextSizeChange(sz)}
-                  className={`min-h-9 min-w-9 px-2.5 rounded-lg font-extrabold text-xs uppercase transition cursor-pointer ${
+                  className={`min-h-8 min-w-8 px-2 rounded-lg font-extrabold text-xs uppercase transition cursor-pointer ${
                     textSize === sz
                       ? 'bg-teal-500 text-white'
                       : 'text-slate-700 hover:bg-teal-50'
@@ -1178,46 +1215,44 @@ export function DrawingCanvas({
             </div>
           )}
 
-          <div className="flex items-center gap-1.5">
-            <input
-              ref={textInputRef}
-              type="text"
-              aria-label="Enter text for drawing"
-              placeholder="Type here..."
-              value={floatingText.value}
-              onChange={(e) =>
-                setFloatingText((prev) =>
-                  prev ? { ...prev, value: e.target.value } : null,
-                )
+          <input
+            ref={textInputRef}
+            type="text"
+            aria-label="Enter text for drawing"
+            placeholder="Type here..."
+            value={floatingText.value}
+            onChange={(e) =>
+              setFloatingText((prev) =>
+                prev ? { ...prev, value: e.target.value } : null,
+              )
+            }
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                commitFloatingText()
+              } else if (e.key === 'Escape') {
+                e.preventDefault()
+                setFloatingText(null)
               }
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  commitFloatingText()
-                } else if (e.key === 'Escape') {
-                  e.preventDefault()
-                  setFloatingText(null)
-                }
-              }}
-              onBlur={() => commitFloatingText()}
-              style={{
-                color,
-                fontSize: `${TEXT_SIZE_PX[textSize]}px`,
-                fontFamily: KID_FONT_FAMILY,
-                lineHeight: 1.15,
-              }}
-              className="min-w-44 max-w-[65vw] font-bold bg-white/85 backdrop-blur-xs border-2 border-sky-400 rounded-2xl px-3 py-1 shadow-md focus:outline-none"
-            />
-            <button
-              type="button"
-              aria-label="Place text on canvas"
-              onPointerDown={(e) => e.preventDefault()}
-              onClick={() => commitFloatingText()}
-              className="min-h-11 min-w-11 rounded-2xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white shadow-md inline-flex items-center justify-center cursor-pointer"
-            >
-              <Check className="w-6 h-6" aria-hidden="true" />
-            </button>
-          </div>
+            }}
+            onBlur={() => commitFloatingText()}
+            style={{
+              color,
+              fontSize: `${TEXT_SIZE_PX[textSize]}px`,
+              fontFamily: KID_FONT_FAMILY,
+              lineHeight: 1.15,
+            }}
+            className="min-w-40 max-w-[65vw] font-bold bg-white/85 backdrop-blur-xs border-2 border-sky-400 rounded-xl px-2 py-0.5 shadow-md focus:outline-none"
+          />
+          <button
+            type="button"
+            aria-label="Place text on canvas"
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => commitFloatingText()}
+            className="min-h-9 min-w-9 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white shadow-md inline-flex items-center justify-center cursor-pointer"
+          >
+            <Check className="w-5 h-5" aria-hidden="true" />
+          </button>
         </div>
       )}
     </div>
