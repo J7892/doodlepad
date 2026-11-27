@@ -117,6 +117,7 @@ export function DrawingCanvas({
   const penWidthsRef = useRef<number[]>([])
   const penLastTimeRef = useRef<number>(0)
   const penSmoothedVelocityRef = useRef<number>(0)
+  const penStrokeDistanceRef = useRef<number>(0)
   const shapeStartRef = useRef<Point | null>(null)
   const shapeEndRef = useRef<Point | null>(null)
   const lastPointerPosRef = useRef<Point | null>(null)
@@ -709,7 +710,7 @@ export function DrawingCanvas({
 
       const radius = (w0 + (w1 - w0) * t) / 2
       ctx.beginPath()
-      ctx.arc(x, y, Math.max(0.75, radius), 0, Math.PI * 2)
+      ctx.arc(x, y, Math.max(0.5, radius), 0, Math.PI * 2)
       ctx.fill()
     }
 
@@ -860,10 +861,11 @@ export function DrawingCanvas({
     pointsRef.current = [point]
 
     if (tool === 'pen') {
-      const initialWidth = Math.max(1.5, thickness * 1.15)
+      const initialWidth = Math.max(1.2, thickness * 0.42)
       penWidthsRef.current = [initialWidth]
       penLastTimeRef.current = timeStamp
       penSmoothedVelocityRef.current = 0
+      penStrokeDistanceRef.current = 0
       strokeSmoothPath(
         ctx,
         pointsRef.current,
@@ -922,17 +924,25 @@ export function DrawingCanvas({
         penSmoothedVelocityRef.current * 0.7 + instantVelocity * 0.3
       penSmoothedVelocityRef.current = smoothedVelocity
       penLastTimeRef.current = timeStamp
+      penStrokeDistanceRef.current += dist
 
       const minScale = 0.4
       const maxScale = 1.2
       const velocityFactor = Math.min(1, smoothedVelocity / 2.2)
-      const targetWidth = Math.max(
+      const velocityWidth = Math.max(
         1.5,
         thickness * (maxScale - velocityFactor * (maxScale - minScale)),
       )
+
+      // Smooth start-of-stroke pressure ramp over the first ~22px
+      const startWidth = Math.max(1.2, thickness * 0.42)
+      const entryRamp = Math.min(1, penStrokeDistanceRef.current / 22)
+      const targetWidth =
+        startWidth + (velocityWidth - startWidth) * entryRamp
+
       const widths = penWidthsRef.current
-      const prevWidth = widths[widths.length - 1] ?? thickness
-      const nextWidth = prevWidth * 0.65 + targetWidth * 0.35
+      const prevWidth = widths[widths.length - 1] ?? startWidth
+      const nextWidth = prevWidth * 0.6 + targetWidth * 0.4
       widths.push(nextWidth)
 
       if (points.length === 2) {
@@ -1035,20 +1045,31 @@ export function DrawingCanvas({
 
     const points = pointsRef.current
 
-    if (ctx && tool === 'pen' && points.length >= 2) {
+    if (ctx && tool === 'pen' && points.length === 1) {
+      // Single tap produces a crisp full-sized dot rather than a tapered tip
+      strokeSmoothPath(
+        ctx,
+        points,
+        color,
+        Math.max(2, thickness * 0.95),
+        1,
+        'source-over',
+      )
+    } else if (ctx && tool === 'pen' && points.length >= 2) {
       const pPrev = points[points.length - 2]
       const pLast = points[points.length - 1]
       const mid = { x: (pPrev.x + pLast.x) / 2, y: (pPrev.y + pLast.y) / 2 }
       const widths = penWidthsRef.current
       const wPrev = widths[widths.length - 2] ?? thickness
       const wLast = widths[widths.length - 1] ?? thickness
+      const endWidth = Math.max(1.1, wLast * 0.3)
       drawVariableWidthSegment(
         ctx,
         mid,
         null,
         pLast,
         (wPrev + wLast) / 2,
-        wLast,
+        endWidth,
         color,
       )
     } else if (ctx && tool === 'eraser' && points.length >= 2) {
