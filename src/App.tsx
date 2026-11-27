@@ -129,6 +129,14 @@ const TOOLS: {
   },
 ]
 
+const DRAW_TOOLS = TOOLS.filter(
+  (t) =>
+    t.id === 'pen' ||
+    t.id === 'marker' ||
+    t.id === 'highlighter' ||
+    t.id === 'chalk',
+)
+
 const QUICK_SHAPES: ShapeOption[] = [
   { id: 'line', label: 'Line', icon: Minus },
   { id: 'square', label: 'Square', icon: Square },
@@ -236,10 +244,17 @@ export function App() {
   const colorPopoverRef = useRef<HTMLDivElement>(null)
   const shapesPopoverRef = useRef<HTMLDivElement>(null)
   const paperPopoverRef = useRef<HTMLDivElement>(null)
+  const mobileDrawPopoverRef = useRef<HTMLDivElement>(null)
+  const mobileStickersShapesPopoverRef = useRef<HTMLDivElement>(null)
+  const mobileSizePopoverRef = useRef<HTMLDivElement>(null)
+  const mobileColorPopoverRef = useRef<HTMLDivElement>(null)
   const clearDialogRef = useRef<HTMLDialogElement>(null)
   const autoSaveTimerRef = useRef<number | null>(null)
 
   const [activeTool, setActiveTool] = useState<DrawingTool>('pen')
+  const [lastDrawTool, setLastDrawTool] = useState<
+    'pen' | 'marker' | 'highlighter' | 'chalk'
+  >('pen')
   const [thickness, setThickness] = useState<number>(10)
   const [activeColor, setActiveColor] = useState<string>(MAIN_COLORS[0].hex)
   const [shapeType, setShapeType] = useState<ShapeType>('square')
@@ -403,7 +418,19 @@ export function App() {
   const selectColor = (hex: string) => {
     setActiveColor(hex)
     if (activeTool === 'eraser') {
-      setActiveTool('pen')
+      setActiveTool(lastDrawTool)
+    }
+  }
+
+  const selectTool = (toolId: DrawingTool) => {
+    setActiveTool(toolId)
+    if (
+      toolId === 'pen' ||
+      toolId === 'marker' ||
+      toolId === 'highlighter' ||
+      toolId === 'chalk'
+    ) {
+      setLastDrawTool(toolId)
     }
   }
 
@@ -439,6 +466,21 @@ export function App() {
     (c) => c.hex.toLowerCase() === activeColor.toLowerCase(),
   )
   const isMoreShapeActive = MORE_SHAPES.some((s) => s.id === shapeType)
+  const activeDrawToolMeta =
+    DRAW_TOOLS.find((t) => t.id === lastDrawTool) ?? DRAW_TOOLS[0]
+  const ActiveDrawIcon = activeDrawToolMeta.icon
+  const isDrawToolActive = DRAW_TOOLS.some((t) => t.id === activeTool)
+  const activeShapeMeta =
+    [...QUICK_SHAPES, ...MORE_SHAPES].find((s) => s.id === shapeType) ??
+    QUICK_SHAPES[0]
+  const ActiveShapeIcon = activeShapeMeta.icon
+  const activeBrushSizeOption = BRUSH_SIZES.reduce(
+    (best, curr) =>
+      Math.abs(curr.value - thickness) < Math.abs(best.value - thickness)
+        ? curr
+        : best,
+    BRUSH_SIZES[1],
+  )
 
   return (
     <div className="h-dvh w-screen overflow-hidden select-none flex flex-col bg-slate-100">
@@ -631,7 +673,7 @@ export function App() {
                   ? 'Text options'
                   : 'Sticker options'
             }
-            className="absolute bottom-full left-0 right-0 z-20 bg-indigo-50/95 backdrop-blur-xs border-t border-indigo-200/80 shadow-md px-2.5 sm:px-4 py-1.5"
+            className="hidden sm:block absolute bottom-full left-0 right-0 z-20 bg-indigo-50/95 backdrop-blur-xs border-t border-indigo-200/80 shadow-md px-2.5 sm:px-4 py-1.5"
           >
           <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
             {activeTool === 'shape' && (
@@ -866,7 +908,425 @@ export function App() {
           paddingRight: 'max(0.625rem, env(safe-area-inset-right, 0px))',
         }}
       >
-        <div className="max-w-7xl mx-auto flex flex-nowrap overflow-x-auto sm:overflow-visible sm:flex-wrap items-center justify-start sm:justify-center xl:justify-between gap-2">
+        {/* Streamlined Mobile Bottom Toolbar (< sm) */}
+        <div className="flex sm:hidden items-center justify-around gap-1 max-w-md mx-auto">
+          {/* 1. Drawing Tools (Pen, Marker, Highlighter, Chalk) */}
+          <button
+            type="button"
+            popoverTarget="mobile-draw-popover"
+            aria-label={`Drawing tool: ${activeDrawToolMeta.label}`}
+            aria-pressed={isDrawToolActive}
+            className={`min-h-9 min-w-9 px-2 rounded-xl border-2 inline-flex items-center justify-center transition active:scale-95 cursor-pointer ${
+              isDrawToolActive
+                ? activeDrawToolMeta.activeClasses
+                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+            }`}
+          >
+            <ActiveDrawIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+          </button>
+
+          {/* 2. Stickers & Shapes combined popup */}
+          <button
+            type="button"
+            popoverTarget="mobile-stickers-shapes-popover"
+            aria-label="Stickers and Shapes"
+            aria-pressed={activeTool === 'stamp' || activeTool === 'shape'}
+            className={`min-h-9 min-w-9 px-2 rounded-xl border-2 inline-flex items-center justify-center transition active:scale-95 cursor-pointer ${
+              activeTool === 'stamp'
+                ? 'bg-pink-500 text-white border-pink-600 shadow-sm'
+                : activeTool === 'shape'
+                  ? 'bg-indigo-500 text-white border-indigo-600 shadow-sm'
+                  : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+            }`}
+          >
+            {activeTool === 'stamp' ? (
+              <span className="text-base leading-none" aria-hidden="true">
+                {stampEmoji}
+              </span>
+            ) : activeTool === 'shape' ? (
+              <ActiveShapeIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <Shapes className="w-4 h-4 shrink-0" aria-hidden="true" />
+            )}
+          </button>
+
+          {/* 3. Fill */}
+          <button
+            type="button"
+            aria-label="Fill"
+            aria-pressed={activeTool === 'fill'}
+            onClick={() => selectTool('fill')}
+            className={`min-h-9 min-w-9 px-2 rounded-xl border-2 inline-flex items-center justify-center transition active:scale-95 cursor-pointer ${
+              activeTool === 'fill'
+                ? 'bg-cyan-500 text-white border-cyan-600 shadow-sm'
+                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+            }`}
+          >
+            <PaintBucket className="w-4 h-4 shrink-0" aria-hidden="true" />
+          </button>
+
+          {/* 4. Text */}
+          <button
+            type="button"
+            aria-label="Text"
+            aria-pressed={activeTool === 'text'}
+            onClick={() => selectTool('text')}
+            className={`min-h-9 min-w-9 px-2 rounded-xl border-2 inline-flex items-center justify-center transition active:scale-95 cursor-pointer ${
+              activeTool === 'text'
+                ? 'bg-teal-500 text-white border-teal-600 shadow-sm'
+                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+            }`}
+          >
+            <Type className="w-4 h-4 shrink-0" aria-hidden="true" />
+          </button>
+
+          {/* 5. Eraser */}
+          <button
+            type="button"
+            aria-label="Eraser"
+            aria-pressed={activeTool === 'eraser'}
+            onClick={() => selectTool('eraser')}
+            className={`min-h-9 min-w-9 px-2 rounded-xl border-2 inline-flex items-center justify-center transition active:scale-95 cursor-pointer ${
+              activeTool === 'eraser'
+                ? 'bg-rose-500 text-white border-rose-600 shadow-sm'
+                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+            }`}
+          >
+            <Eraser className="w-4 h-4 shrink-0" aria-hidden="true" />
+          </button>
+
+          {/* 6. Brush Size (4 sizes popup, no slider) */}
+          <button
+            type="button"
+            popoverTarget="mobile-size-popover"
+            aria-label={`Brush size: ${activeBrushSizeOption.label}`}
+            className="min-h-9 min-w-9 px-2 rounded-xl border-2 border-slate-200 bg-slate-100 hover:bg-slate-200 inline-flex items-center justify-center transition active:scale-95 cursor-pointer"
+          >
+            <span
+              className={`${activeBrushSizeOption.dotClass} rounded-full border border-slate-300 block`}
+              style={{
+                backgroundColor:
+                  activeTool === 'eraser' ? '#94a3b8' : activeColor,
+              }}
+              aria-hidden="true"
+            />
+          </button>
+
+          {/* 7. Color Picker Popup */}
+          <button
+            type="button"
+            popoverTarget="mobile-color-popover"
+            aria-label="Pick color"
+            className="min-h-9 min-w-9 rounded-full ring-2 ring-slate-300 ring-offset-1 transition active:scale-95 cursor-pointer"
+            style={{ backgroundColor: activeColor }}
+          />
+        </div>
+
+        {/* Mobile Popover 1: Drawing Tools */}
+        <div
+          ref={mobileDrawPopoverRef}
+          id="mobile-draw-popover"
+          popover="auto"
+          aria-label="Drawing tools"
+          className="mobile-dock-popover rounded-2xl bg-white p-3 shadow-2xl border-2 border-slate-200 w-[min(92vw,18rem)]"
+        >
+          <p className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide mb-2">
+            Drawing Tools
+          </p>
+          <div className="grid grid-cols-2 gap-1.5">
+            {DRAW_TOOLS.map((tool) => {
+              const Icon = tool.icon
+              const isSelected = activeTool === tool.id
+              return (
+                <button
+                  key={tool.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    selectTool(tool.id)
+                    mobileDrawPopoverRef.current?.hidePopover()
+                  }}
+                  className={`min-h-10 px-3 rounded-xl border-2 font-bold text-xs inline-flex items-center gap-2 transition active:scale-95 cursor-pointer ${
+                    isSelected
+                      ? tool.activeClasses
+                      : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{tool.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Mobile Popover 2: Stickers & Shapes */}
+        <div
+          ref={mobileStickersShapesPopoverRef}
+          id="mobile-stickers-shapes-popover"
+          popover="auto"
+          aria-label="Stickers and Shapes"
+          className="mobile-dock-popover rounded-2xl bg-white p-3 shadow-2xl border-2 border-slate-200 w-[min(94vw,21rem)] max-h-[65dvh] overflow-y-auto"
+        >
+          <div className="mb-3">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide">
+                Shapes
+              </p>
+              <div
+                role="group"
+                aria-label="Shape fill mode"
+                className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg"
+              >
+                <button
+                  type="button"
+                  aria-pressed={shapeFillMode === 'outline'}
+                  onClick={() => setShapeFillMode('outline')}
+                  className={`min-h-7 px-2 rounded-md font-bold text-[11px] transition cursor-pointer ${
+                    shapeFillMode === 'outline'
+                      ? 'bg-indigo-500 text-white'
+                      : 'text-slate-700'
+                  }`}
+                >
+                  Outline
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={shapeFillMode === 'filled'}
+                  onClick={() => setShapeFillMode('filled')}
+                  className={`min-h-7 px-2 rounded-md font-bold text-[11px] transition cursor-pointer ${
+                    shapeFillMode === 'filled'
+                      ? 'bg-indigo-500 text-white'
+                      : 'text-slate-700'
+                  }`}
+                >
+                  Filled
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-5 gap-1.5">
+              {[...QUICK_SHAPES, ...MORE_SHAPES].map((shape) => {
+                const Icon = shape.icon
+                const isSelected =
+                  activeTool === 'shape' && shapeType === shape.id
+                return (
+                  <button
+                    key={shape.id}
+                    type="button"
+                    aria-label={shape.label}
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      setShapeType(shape.id)
+                      selectTool('shape')
+                      mobileStickersShapesPopoverRef.current?.hidePopover()
+                    }}
+                    className={`min-h-10 rounded-xl border-2 flex items-center justify-center transition active:scale-95 cursor-pointer ${
+                      isSelected
+                        ? 'bg-indigo-500 text-white border-indigo-600'
+                        : 'bg-slate-50 hover:bg-indigo-50 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="pt-2.5 border-t border-slate-200">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide">
+                Stickers
+              </p>
+              <div
+                role="group"
+                aria-label="Sticker size"
+                className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg"
+              >
+                {STAMP_SIZES.map((sz) => (
+                  <button
+                    key={sz.id}
+                    type="button"
+                    aria-label={sz.label}
+                    aria-pressed={stampSize === sz.id}
+                    onClick={() => setStampSize(sz.id)}
+                    className={`min-h-7 min-w-7 px-2 rounded-md font-extrabold text-[11px] transition cursor-pointer ${
+                      stampSize === sz.id
+                        ? 'bg-pink-500 text-white'
+                        : 'text-slate-700'
+                    }`}
+                  >
+                    {sz.short}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-5 gap-1.5">
+              {STAMPS.map((stamp) => {
+                const isSelected =
+                  activeTool === 'stamp' && stampEmoji === stamp.emoji
+                return (
+                  <button
+                    key={stamp.emoji}
+                    type="button"
+                    aria-label={stamp.label}
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      setStampEmoji(stamp.emoji)
+                      selectTool('stamp')
+                      mobileStickersShapesPopoverRef.current?.hidePopover()
+                    }}
+                    className={`min-h-10 rounded-xl border-2 text-lg flex items-center justify-center transition active:scale-95 cursor-pointer ${
+                      isSelected
+                        ? 'bg-pink-500 border-pink-600'
+                        : 'bg-slate-50 hover:bg-pink-50 border-slate-200'
+                    }`}
+                  >
+                    <span aria-hidden="true">{stamp.emoji}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Mobile Popover 3: 4 Brush Sizes (no slider) */}
+        <div
+          ref={mobileSizePopoverRef}
+          id="mobile-size-popover"
+          popover="auto"
+          aria-label="Brush size"
+          className="mobile-dock-popover rounded-2xl bg-white p-3 shadow-2xl border-2 border-slate-200 w-[min(90vw,16rem)]"
+        >
+          <p className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide mb-2">
+            Brush Size
+          </p>
+          <div className="grid grid-cols-4 gap-1.5">
+            {BRUSH_SIZES.map((size) => {
+              const isSelected = activeBrushSizeOption.id === size.id
+              return (
+                <button
+                  key={size.id}
+                  type="button"
+                  aria-label={size.label}
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    setThickness(size.value)
+                    mobileSizePopoverRef.current?.hidePopover()
+                  }}
+                  className={`min-h-12 rounded-xl border-2 flex flex-col items-center justify-center gap-1 transition active:scale-95 cursor-pointer ${
+                    isSelected
+                      ? 'bg-sky-50 border-sky-500 shadow-xs'
+                      : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  <span
+                    className={`${size.dotClass} rounded-full border border-slate-300 block`}
+                    style={{
+                      backgroundColor:
+                        activeTool === 'eraser' ? '#94a3b8' : activeColor,
+                    }}
+                    aria-hidden="true"
+                  />
+                  <span className="text-[10px] font-bold text-slate-600">
+                    {size.label}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Mobile Popover 4: All Colors */}
+        <div
+          ref={mobileColorPopoverRef}
+          id="mobile-color-popover"
+          popover="auto"
+          aria-label="Colors palette"
+          className="mobile-dock-popover rounded-2xl bg-white p-3 shadow-2xl border-2 border-slate-200 w-[min(92vw,19rem)]"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-extrabold text-slate-800">
+              Pick a Color
+            </span>
+            <span
+              className="w-5 h-5 rounded-full border-2 border-slate-200 shadow-xs"
+              style={{ backgroundColor: activeColor }}
+              aria-hidden="true"
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-1.5 pb-2.5 mb-2.5 border-b border-slate-200">
+            {MAIN_COLORS.map((color) => {
+              const isSelected =
+                activeColor.toLowerCase() === color.hex.toLowerCase() &&
+                activeTool !== 'eraser'
+              return (
+                <button
+                  key={color.id}
+                  type="button"
+                  aria-label={color.label}
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    selectColor(color.hex)
+                    mobileColorPopoverRef.current?.hidePopover()
+                  }}
+                  className={`min-h-8 min-w-8 rounded-full transition active:scale-95 cursor-pointer ${
+                    isSelected
+                      ? 'ring-3 ring-sky-500 ring-offset-1 scale-105'
+                      : 'ring-2 ring-slate-200'
+                  }`}
+                  style={{ backgroundColor: color.hex }}
+                />
+              )
+            })}
+          </div>
+
+          <div className="grid grid-cols-6 gap-1.5 mb-3">
+            {EXPANDED_COLORS.map((color) => {
+              const isSelected =
+                activeColor.toLowerCase() === color.hex.toLowerCase() &&
+                activeTool !== 'eraser'
+              return (
+                <button
+                  key={color.id}
+                  type="button"
+                  aria-label={color.label}
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    selectColor(color.hex)
+                    mobileColorPopoverRef.current?.hidePopover()
+                  }}
+                  className={`min-h-8 min-w-8 rounded-full transition active:scale-95 cursor-pointer ${
+                    isSelected
+                      ? 'ring-3 ring-sky-500 ring-offset-1 scale-105'
+                      : 'ring-2 ring-slate-200'
+                  }`}
+                  style={{ backgroundColor: color.hex }}
+                />
+              )
+            })}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-200">
+            <label
+              htmlFor="mobile-custom-color-wheel"
+              className="text-xs font-bold text-slate-700"
+            >
+              Custom Color
+            </label>
+            <input
+              id="mobile-custom-color-wheel"
+              type="color"
+              value={activeColor}
+              onChange={(e) => selectColor(e.target.value)}
+              className="min-h-8 min-w-12 p-0.5 rounded-lg border-2 border-slate-200 bg-white cursor-pointer"
+            />
+          </div>
+        </div>
+
+        {/* Desktop / Tablet Bottom Dock (sm and up) */}
+        <div className="hidden sm:flex max-w-7xl mx-auto flex-wrap items-center justify-center xl:justify-between gap-2">
           {/* Tools */}
           <div
             role="group"
@@ -891,11 +1351,11 @@ export function App() {
                       if (activeTool === tool.id) {
                         setIsSubBarOpen((prev) => !prev)
                       } else {
-                        setActiveTool(tool.id)
+                        selectTool(tool.id)
                         setIsSubBarOpen(true)
                       }
                     } else {
-                      setActiveTool(tool.id)
+                      selectTool(tool.id)
                       setIsSubBarOpen(false)
                     }
                   }}

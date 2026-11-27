@@ -34,3 +34,9 @@ body {
     margin: auto;
   }
 }
+
+[popover].mobile-dock-popover {
+  position: fixed;
+  inset: auto 0 4.25rem 0;
+  margin-inline: auto;
+}
