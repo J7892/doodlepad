@@ -608,14 +608,21 @@ export function App() {
         />
       </main>
 
-      {/* Contextual Sub-Bar for Shapes, Text, or Stickers */}
-      {(activeTool === 'shape' ||
-        activeTool === 'text' ||
-        activeTool === 'stamp') && (
-        <div
-          aria-label={activeTool === 'shape' ? 'Shape options' : 'Text options'}
-          className="shrink-0 bg-indigo-50/90 border-t border-indigo-200/80 px-3 sm:px-5 py-2"
-        >
+      {/* Bottom Dock + Floating Contextual Sub-Bar */}
+      <div className="relative shrink-0">
+        {(activeTool === 'shape' ||
+          activeTool === 'text' ||
+          activeTool === 'stamp') && (
+          <div
+            aria-label={
+              activeTool === 'shape'
+                ? 'Shape options'
+                : activeTool === 'text'
+                  ? 'Text options'
+                  : 'Sticker options'
+            }
+            className="absolute bottom-full left-0 right-0 z-20 bg-indigo-50/95 backdrop-blur-xs border-t border-indigo-200/80 shadow-md px-3 sm:px-5 py-2"
+          >
           <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-2 sm:gap-3">
             {activeTool === 'shape' && (
               <>
@@ -832,7 +839,7 @@ export function App() {
       {/* Bottom Dock */}
       <footer
         aria-label="Drawing tools"
-        className="shrink-0 bg-white/95 border-t border-slate-200 px-3 sm:px-5 py-2.5"
+        className="bg-white/95 border-t border-slate-200 px-3 sm:px-5 py-2.5"
         style={{
           paddingBottom: 'max(0.625rem, env(safe-area-inset-bottom, 0px))',
           paddingLeft: 'max(0.75rem, env(safe-area-inset-left, 0px))',
@@ -1034,6 +1041,7 @@ export function App() {
           </div>
         </div>
       </footer>
+      </div>
 
       <GalleryModal
         isOpen={isGalleryOpen}

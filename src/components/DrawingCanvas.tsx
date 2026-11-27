@@ -96,6 +96,7 @@ export function DrawingCanvas({
   const containerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const snapshotCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const backingCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const textInputRef = useRef<HTMLInputElement>(null)
 
   const isDrawingRef = useRef(false)
@@ -173,6 +174,7 @@ export function DrawingCanvas({
       ctx.fillRect(0, 0, targetCssW, targetCssH)
       ctx.drawImage(img, 0, 0, targetCssW, targetCssH)
       ctx.restore()
+      backingCanvasRef.current = null
     }
     img.src = snapshotUrl
   }
@@ -296,6 +298,7 @@ export function DrawingCanvas({
           const offsetY = (targetCssH - drawH) / 2
           ctx.drawImage(img, offsetX, offsetY, drawW, drawH)
           ctx.restore()
+          backingCanvasRef.current = null
 
           historyRef.current = []
           historyIndexRef.current = -1
@@ -322,6 +325,7 @@ export function DrawingCanvas({
         cssHeight || canvas.height / dpr,
       )
       ctx.restore()
+      backingCanvasRef.current = null
 
       setFloatingText(null)
       if (preserveHistory) {
@@ -361,15 +365,37 @@ export function DrawingCanvas({
 
       const prevWidth = cssSizeRef.current.width
       const prevHeight = cssSizeRef.current.height
-      let tempCanvas: HTMLCanvasElement | null = null
 
       if (canvas.width > 0 && canvas.height > 0 && prevWidth > 0 && prevHeight > 0) {
-        tempCanvas = document.createElement('canvas')
-        tempCanvas.width = canvas.width
-        tempCanvas.height = canvas.height
-        const tempCtx = tempCanvas.getContext('2d')
-        if (tempCtx) {
-          tempCtx.drawImage(canvas, 0, 0)
+        if (!backingCanvasRef.current) {
+          backingCanvasRef.current = document.createElement('canvas')
+        }
+        const backing = backingCanvasRef.current
+        const nextBackingW = Math.max(backing.width, canvas.width, targetWidth)
+        const nextBackingH = Math.max(backing.height, canvas.height, targetHeight)
+
+        if (backing.width !== nextBackingW || backing.height !== nextBackingH) {
+          const prevBacking = document.createElement('canvas')
+          prevBacking.width = backing.width
+          prevBacking.height = backing.height
+          if (backing.width > 0 && backing.height > 0) {
+            prevBacking.getContext('2d')?.drawImage(backing, 0, 0)
+          }
+          backing.width = nextBackingW
+          backing.height = nextBackingH
+          const bCtx = backing.getContext('2d')
+          if (bCtx) {
+            bCtx.fillStyle = '#ffffff'
+            bCtx.fillRect(0, 0, nextBackingW, nextBackingH)
+            if (prevBacking.width > 0 && prevBacking.height > 0) {
+              bCtx.drawImage(prevBacking, 0, 0)
+            }
+          }
+        }
+
+        const bCtx = backing.getContext('2d')
+        if (bCtx) {
+          bCtx.drawImage(canvas, 0, 0)
         }
       }
 
@@ -384,8 +410,11 @@ export function DrawingCanvas({
       ctx.fillStyle = '#ffffff'
       ctx.fillRect(0, 0, cssWidth, cssHeight)
 
-      if (tempCanvas) {
-        ctx.drawImage(tempCanvas, 0, 0, prevWidth, prevHeight)
+      if (backingCanvasRef.current && backingCanvasRef.current.width > 0) {
+        ctx.save()
+        ctx.setTransform(1, 0, 0, 1, 0, 0)
+        ctx.drawImage(backingCanvasRef.current, 0, 0)
+        ctx.restore()
       }
 
       if (historyRef.current.length === 0) {
