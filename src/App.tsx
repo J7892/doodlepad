@@ -97,12 +97,6 @@ const TOOLS: {
     activeClasses: 'bg-sky-500 text-white border-sky-600 shadow-sm',
   },
   {
-    id: 'calligraphy',
-    label: 'Calligraphy',
-    icon: Feather,
-    activeClasses: 'bg-purple-500 text-white border-purple-600 shadow-sm',
-  },
-  {
     id: 'marker',
     label: 'Marker',
     icon: Brush,
@@ -119,6 +113,12 @@ const TOOLS: {
     label: 'Chalk',
     icon: Sparkles,
     activeClasses: 'bg-violet-500 text-white border-violet-600 shadow-sm',
+  },
+  {
+    id: 'calligraphy',
+    label: 'Calligraphy',
+    icon: Feather,
+    activeClasses: 'bg-purple-500 text-white border-purple-600 shadow-sm',
   },
   {
     id: 'fill',
@@ -155,10 +155,10 @@ const TOOLS: {
 const DRAW_TOOLS = TOOLS.filter(
   (t) =>
     t.id === 'pen' ||
-    t.id === 'calligraphy' ||
     t.id === 'marker' ||
     t.id === 'highlighter' ||
-    t.id === 'chalk',
+    t.id === 'chalk' ||
+    t.id === 'calligraphy',
 )
 
 const QUICK_SHAPES: ShapeOption[] = [
