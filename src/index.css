@@ -27,6 +27,10 @@ body {
     position-area: block-start span-inline-start;
     position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
   }
+
+  [popover].dock-popover-start {
+    position-area: block-start span-inline-end;
+  }
 }
 
 @supports not (position-area: block-start) {

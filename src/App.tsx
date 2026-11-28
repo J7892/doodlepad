@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Brush,
   Check,
+  ChevronUp,
   Circle,
   Diamond,
   Eraser,
@@ -161,6 +162,10 @@ const DRAW_TOOLS = TOOLS.filter(
     t.id === 'calligraphy',
 )
 
+const NON_DRAW_TOOLS = TOOLS.filter(
+  (t) => !DRAW_TOOLS.some((drawTool) => drawTool.id === t.id),
+)
+
 const QUICK_SHAPES: ShapeOption[] = [
   { id: 'line', label: 'Line', icon: Minus },
   { id: 'square', label: 'Square', icon: Square },
@@ -269,6 +274,7 @@ export function App() {
   const colorPopoverRef = useRef<HTMLDivElement>(null)
   const shapesPopoverRef = useRef<HTMLDivElement>(null)
   const paperPopoverRef = useRef<HTMLDivElement>(null)
+  const desktopDrawPopoverRef = useRef<HTMLDivElement>(null)
   const mobileDrawPopoverRef = useRef<HTMLDivElement>(null)
   const mobileStickersShapesPopoverRef = useRef<HTMLDivElement>(null)
   const mobileSizePopoverRef = useRef<HTMLDivElement>(null)
@@ -1020,7 +1026,7 @@ export function App() {
       >
         {/* Streamlined Mobile Bottom Toolbar (< sm) */}
         <div className="flex sm:hidden items-center justify-around gap-1 max-w-md mx-auto">
-          {/* 1. Drawing Tools (Pen, Marker, Highlighter, Chalk) */}
+          {/* 1. Brush Types (Pen, Marker, Highlighter, Chalk, Calligraphy) */}
           <button
             type="button"
             popoverTarget="mobile-draw-popover"
@@ -1445,7 +1451,86 @@ export function App() {
             aria-label="Tools"
             className="flex items-center gap-1 shrink-0"
           >
-            {TOOLS.map((tool) => {
+            {/* Brush Type Popover Trigger (fixed width so label changes never shift toolbar) */}
+            <button
+              type="button"
+              popoverTarget="desktop-draw-popover"
+              aria-label={`Brush type: ${activeDrawToolMeta.label}`}
+              aria-pressed={isDrawToolActive}
+              className={`min-h-9 w-10 md:w-38 px-2.5 rounded-xl border-2 font-bold text-xs inline-flex items-center justify-center md:justify-between gap-1.5 transition active:scale-95 cursor-pointer shrink-0 ${
+                isDrawToolActive
+                  ? activeDrawToolMeta.activeClasses
+                  : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5 min-w-0">
+                <ActiveDrawIcon
+                  className="w-4 h-4 shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="hidden md:inline truncate">
+                  {activeDrawToolMeta.label}
+                </span>
+              </span>
+              <ChevronUp
+                className="hidden md:block w-3.5 h-3.5 shrink-0 opacity-75"
+                aria-hidden="true"
+              />
+            </button>
+
+            <div
+              ref={desktopDrawPopoverRef}
+              id="desktop-draw-popover"
+              popover="auto"
+              aria-label="Brush types"
+              className="dock-popover dock-popover-start rounded-2xl bg-white p-2.5 shadow-2xl border-2 border-slate-200 w-48"
+            >
+              <p className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide px-2 mb-1.5">
+                Brush Type
+              </p>
+              <div className="flex flex-col gap-1">
+                {DRAW_TOOLS.map((tool) => {
+                  const Icon = tool.icon
+                  const isSelected = activeTool === tool.id
+                  const isCurrentBrush = lastDrawTool === tool.id
+                  return (
+                    <button
+                      key={tool.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        selectTool(tool.id)
+                        setIsSubBarOpen(false)
+                        desktopDrawPopoverRef.current?.hidePopover()
+                      }}
+                      className={`min-h-9 px-2.5 rounded-xl border-2 font-bold text-xs text-left flex items-center justify-between transition cursor-pointer ${
+                        isSelected
+                          ? tool.activeClasses
+                          : isCurrentBrush
+                            ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300'
+                            : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-transparent'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Icon
+                          className="w-4 h-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{tool.label}</span>
+                      </span>
+                      {(isSelected || isCurrentBrush) && (
+                        <Check
+                          className="w-3.5 h-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {NON_DRAW_TOOLS.map((tool) => {
               const Icon = tool.icon
               const isSelected = activeTool === tool.id
               const hasSubBar =
