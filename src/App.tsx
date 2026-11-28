@@ -1575,59 +1575,38 @@ export function App() {
             })}
           </div>
 
-          {/* Thickness Selector: 4 Visual Dots + Fine Slider */}
+          {/* Thickness Selector: 4 Preset Dots */}
           <div
             role="group"
             aria-label="Brush thickness"
-            className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl shrink-0"
+            className="flex items-center gap-0.5 bg-slate-100 p-1 rounded-xl shrink-0"
           >
-            <div className="flex items-center gap-0.5">
-              {BRUSH_SIZES.map((size) => {
-                const isSelected = thickness === size.value
-                return (
-                  <button
-                    key={size.id}
-                    type="button"
-                    aria-label={`${size.label} thickness`}
-                    aria-pressed={isSelected}
-                    onClick={() => setThickness(size.value)}
-                    className={`min-h-8 min-w-8 rounded-lg inline-flex items-center justify-center transition active:scale-95 cursor-pointer ${
-                      isSelected
-                        ? 'bg-white shadow-sm ring-2 ring-sky-500'
-                        : 'hover:bg-white/70'
-                    }`}
-                  >
-                    <span
-                      className={`${size.dotClass} rounded-full border border-slate-300 block`}
-                      style={{
-                        backgroundColor:
-                          activeTool === 'eraser' ? '#94a3b8' : activeColor,
-                      }}
-                      aria-hidden="true"
-                    />
-                  </button>
-                )
-              })}
-            </div>
-
-            <div className="flex items-center gap-1.5 px-1.5">
-              <label htmlFor="thickness-slider" className="sr-only">
-                Fine brush thickness
-              </label>
-              <input
-                id="thickness-slider"
-                type="range"
-                min={2}
-                max={48}
-                step={1}
-                value={thickness}
-                onChange={(e) => setThickness(Number(e.target.value))}
-                className="w-20 sm:w-24 min-h-8 accent-sky-500 cursor-pointer"
-              />
-              <span className="text-[11px] font-bold text-slate-600 w-6 text-right tabular-nums">
-                {thickness}
-              </span>
-            </div>
+            {BRUSH_SIZES.map((size) => {
+              const isSelected = thickness === size.value
+              return (
+                <button
+                  key={size.id}
+                  type="button"
+                  aria-label={`${size.label} thickness`}
+                  aria-pressed={isSelected}
+                  onClick={() => setThickness(size.value)}
+                  className={`min-h-8 min-w-8 rounded-lg inline-flex items-center justify-center transition active:scale-95 cursor-pointer ${
+                    isSelected
+                      ? 'bg-white shadow-sm ring-2 ring-sky-500'
+                      : 'hover:bg-white/70'
+                  }`}
+                >
+                  <span
+                    className={`${size.dotClass} rounded-full border border-slate-300 block`}
+                    style={{
+                      backgroundColor:
+                        activeTool === 'eraser' ? '#94a3b8' : activeColor,
+                    }}
+                    aria-hidden="true"
+                  />
+                </button>
+              )
+            })}
           </div>
 
           {/* Color Toolbar: 7 Main Swatches + Multicolor "+" Popover Trigger */}
