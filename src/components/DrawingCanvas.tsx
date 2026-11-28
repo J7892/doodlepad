@@ -15,6 +15,7 @@ import { floodFillCanvas } from '../utils/floodFill'
 
 export type DrawingTool =
   | 'pen'
+  | 'calligraphy'
   | 'marker'
   | 'highlighter'
   | 'chalk'
@@ -769,20 +770,21 @@ export function DrawingCanvas({
     ctx.restore()
   }
 
-  const drawVariableWidthSegment = (
+  /** Samples along a linear or quadratic curve segment and stamps at each step. */
+  const stampCurveSegment = (
     ctx: CanvasRenderingContext2D,
     p0: Point,
     cp: Point | null,
     p1: Point,
-    w0: number,
-    w1: number,
     strokeColor: string,
+    stepSize: number,
+    stamp: (x: number, y: number, t: number) => void,
   ) => {
     const approxLen = cp
       ? Math.hypot(cp.x - p0.x, cp.y - p0.y) +
         Math.hypot(p1.x - cp.x, p1.y - cp.y)
       : Math.hypot(p1.x - p0.x, p1.y - p0.y)
-    const steps = Math.max(4, Math.ceil(approxLen / 1.5))
+    const steps = Math.max(4, Math.ceil(approxLen / stepSize))
 
     ctx.save()
     ctx.globalCompositeOperation = 'source-over'
@@ -803,13 +805,45 @@ export function DrawingCanvas({
         y = p0.y + (p1.y - p0.y) * t
       }
 
+      stamp(x, y, t)
+    }
+
+    ctx.restore()
+  }
+
+  const drawVariableWidthSegment = (
+    ctx: CanvasRenderingContext2D,
+    p0: Point,
+    cp: Point | null,
+    p1: Point,
+    w0: number,
+    w1: number,
+    strokeColor: string,
+  ) => {
+    stampCurveSegment(ctx, p0, cp, p1, strokeColor, 1.5, (x, y, t) => {
       const radius = (w0 + (w1 - w0) * t) / 2
       ctx.beginPath()
       ctx.arc(x, y, Math.max(0.5, radius), 0, Math.PI * 2)
       ctx.fill()
-    }
+    })
+  }
 
-    ctx.restore()
+  /** Stamps a 45°-angled chisel nib along the curve for thick-and-thin strokes. */
+  const drawCalligraphySegment = (
+    ctx: CanvasRenderingContext2D,
+    p0: Point,
+    cp: Point | null,
+    p1: Point,
+    strokeColor: string,
+    baseThickness: number,
+  ) => {
+    const nibRadius = Math.max(3, baseThickness * 0.72)
+    const thinRadius = Math.max(0.8, baseThickness * 0.14)
+    stampCurveSegment(ctx, p0, cp, p1, strokeColor, 1, (x, y) => {
+      ctx.beginPath()
+      ctx.ellipse(x, y, nibRadius, thinRadius, -Math.PI / 4, 0, Math.PI * 2)
+      ctx.fill()
+    })
   }
 
   const captureSnapshot = (canvas: HTMLCanvasElement) => {
@@ -972,6 +1006,11 @@ export function DrawingCanvas({
       return
     }
 
+    if (tool === 'calligraphy') {
+      drawCalligraphySegment(ctx, point, null, point, color, thickness)
+      return
+    }
+
     if (tool === 'marker' || tool === 'highlighter') {
       captureSnapshot(canvas)
     }
@@ -1066,6 +1105,23 @@ export function DrawingCanvas({
           (w1 + w2) / 2,
           color,
         )
+      }
+      return
+    }
+
+    if (tool === 'calligraphy') {
+      if (points.length === 2) {
+        const p0 = points[0]
+        const p1 = points[1]
+        const mid = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 }
+        drawCalligraphySegment(ctx, p0, null, mid, color, thickness)
+      } else {
+        const p0 = points[points.length - 3]
+        const p1 = points[points.length - 2]
+        const p2 = points[points.length - 1]
+        const startMid = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 }
+        const endMid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 }
+        drawCalligraphySegment(ctx, startMid, p1, endMid, color, thickness)
       }
       return
     }
@@ -1167,6 +1223,11 @@ export function DrawingCanvas({
         endWidth,
         color,
       )
+    } else if (ctx && tool === 'calligraphy' && points.length >= 2) {
+      const pPrev = points[points.length - 2]
+      const pLast = points[points.length - 1]
+      const mid = { x: (pPrev.x + pLast.x) / 2, y: (pPrev.y + pLast.y) / 2 }
+      drawCalligraphySegment(ctx, mid, null, pLast, color, thickness)
     } else if (ctx && tool === 'eraser' && points.length >= 2) {
       const pPrev = points[points.length - 2]
       const pLast = points[points.length - 1]

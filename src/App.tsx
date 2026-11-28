@@ -6,6 +6,7 @@ import {
   Circle,
   Diamond,
   Eraser,
+  Feather,
   FilePlus2,
   Grid3x3,
   Heart,
@@ -96,6 +97,12 @@ const TOOLS: {
     activeClasses: 'bg-sky-500 text-white border-sky-600 shadow-sm',
   },
   {
+    id: 'calligraphy',
+    label: 'Calligraphy',
+    icon: Feather,
+    activeClasses: 'bg-purple-500 text-white border-purple-600 shadow-sm',
+  },
+  {
     id: 'marker',
     label: 'Marker',
     icon: Brush,
@@ -148,6 +155,7 @@ const TOOLS: {
 const DRAW_TOOLS = TOOLS.filter(
   (t) =>
     t.id === 'pen' ||
+    t.id === 'calligraphy' ||
     t.id === 'marker' ||
     t.id === 'highlighter' ||
     t.id === 'chalk',
@@ -271,7 +279,7 @@ export function App() {
 
   const [activeTool, setActiveTool] = useState<DrawingTool>('pen')
   const [lastDrawTool, setLastDrawTool] = useState<
-    'pen' | 'marker' | 'highlighter' | 'chalk'
+    'pen' | 'calligraphy' | 'marker' | 'highlighter' | 'chalk'
   >('pen')
   const [thickness, setThickness] = useState<number>(10)
   const [activeColor, setActiveColor] = useState<string>(MAIN_COLORS[0].hex)
@@ -508,6 +516,7 @@ export function App() {
     setActiveTool(toolId)
     if (
       toolId === 'pen' ||
+      toolId === 'calligraphy' ||
       toolId === 'marker' ||
       toolId === 'highlighter' ||
       toolId === 'chalk'
