@@ -611,7 +611,7 @@ export function DrawingCanvas({
     }
   }
 
-  const getLocalPoint = (e: React.PointerEvent<HTMLCanvasElement>): Point => {
+  const clientToLocalPoint = (clientX: number, clientY: number): Point => {
     const canvas = canvasRef.current!
     const rect = canvas.getBoundingClientRect()
     const scaleX =
@@ -623,10 +623,13 @@ export function DrawingCanvas({
         ? cssSizeRef.current.height / rect.height
         : 1
     return {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY,
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY,
     }
   }
+
+  const getLocalPoint = (e: React.PointerEvent<HTMLCanvasElement>): Point =>
+    clientToLocalPoint(e.clientX, e.clientY)
 
   const commitFloatingText = (stateToCommit?: FloatingTextState | null) => {
     const target = stateToCommit ?? floatingText
@@ -828,7 +831,7 @@ export function DrawingCanvas({
     })
   }
 
-  /** Stamps a 45°-angled chisel nib along the curve for thick-and-thin strokes. */
+  /** Strokes a continuous 45°-angled chisel nib curve via anisotropic nib transform. */
   const drawCalligraphySegment = (
     ctx: CanvasRenderingContext2D,
     p0: Point,
@@ -839,11 +842,44 @@ export function DrawingCanvas({
   ) => {
     const nibRadius = Math.max(3, baseThickness * 0.72)
     const thinRadius = Math.max(0.8, baseThickness * 0.14)
-    stampCurveSegment(ctx, p0, cp, p1, strokeColor, 1, (x, y) => {
+
+    ctx.save()
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.globalAlpha = 1
+
+    if (!cp && p0.x === p1.x && p0.y === p1.y) {
+      ctx.fillStyle = strokeColor
       ctx.beginPath()
-      ctx.ellipse(x, y, nibRadius, thinRadius, -Math.PI / 4, 0, Math.PI * 2)
+      ctx.ellipse(p0.x, p0.y, nibRadius, thinRadius, -Math.PI / 4, 0, Math.PI * 2)
       ctx.fill()
+      ctx.restore()
+      return
+    }
+
+    const toNib = (pt: Point): Point => ({
+      x: ((pt.x - pt.y) * Math.SQRT1_2) / nibRadius,
+      y: ((pt.x + pt.y) * Math.SQRT1_2) / thinRadius,
     })
+
+    ctx.strokeStyle = strokeColor
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = 2
+    ctx.rotate(-Math.PI / 4)
+    ctx.scale(nibRadius, thinRadius)
+
+    const q0 = toNib(p0)
+    const q1 = toNib(p1)
+    ctx.beginPath()
+    ctx.moveTo(q0.x, q0.y)
+    if (cp) {
+      const qcp = toNib(cp)
+      ctx.quadraticCurveTo(qcp.x, qcp.y, q1.x, q1.y)
+    } else {
+      ctx.lineTo(q1.x, q1.y)
+    }
+    ctx.stroke()
+    ctx.restore()
   }
 
   const captureSnapshot = (canvas: HTMLCanvasElement) => {
@@ -1527,7 +1563,20 @@ export function DrawingCanvas({
       return
     }
 
-    moveStrokeTo(point, e.timeStamp || performance.now(), ctx)
+    const nativeEvt = e.nativeEvent
+    const coalesced =
+      typeof nativeEvt.getCoalescedEvents === 'function'
+        ? nativeEvt.getCoalescedEvents()
+        : null
+    const samples =
+      coalesced && coalesced.length > 0 ? coalesced : [nativeEvt]
+    const fallbackTime = e.timeStamp || performance.now()
+
+    for (const sample of samples) {
+      const samplePoint = clientToLocalPoint(sample.clientX, sample.clientY)
+      lastPointerPosRef.current = samplePoint
+      moveStrokeTo(samplePoint, sample.timeStamp || fallbackTime, ctx)
+    }
   }
 
   const finishStroke = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -1600,6 +1649,10 @@ export function DrawingCanvas({
   }
 
   const isZoomedOrPanned = viewTransform.userScale > 1.02
+  const isIdentityStageTransform =
+    Math.abs(totalScale - 1) < 0.001 &&
+    Math.abs(stageTx) < 0.5 &&
+    Math.abs(stageTy) < 0.5
 
   return (
     <div
@@ -1611,12 +1664,17 @@ export function DrawingCanvas({
         className="relative bg-white shadow-xs"
         style={
           hasStageSize
-            ? {
-                width: `${canvasCssSize.width}px`,
-                height: `${canvasCssSize.height}px`,
-                transformOrigin: '0 0',
-                transform: `translate(${stageTx}px, ${stageTy}px) scale(${totalScale})`,
-              }
+            ? isIdentityStageTransform
+              ? {
+                  width: `${canvasCssSize.width}px`,
+                  height: `${canvasCssSize.height}px`,
+                }
+              : {
+                  width: `${canvasCssSize.width}px`,
+                  height: `${canvasCssSize.height}px`,
+                  transformOrigin: '0 0',
+                  transform: `translate(${stageTx}px, ${stageTy}px) scale(${totalScale})`,
+                }
             : { width: '100%', height: '100%' }
         }
       >
